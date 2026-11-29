@@ -119,7 +119,12 @@ export function GlobalSearchModal({
               {recipe.title}
             </span>
             <span className="block truncate text-meta font-normal text-muted-foreground">
-              {[recipe.cuisine, time, recipe.isPublic ? null : "Only you"]
+              {[
+                recipe.author.id === userId ? "You" : recipe.author.name,
+                recipe.cuisine,
+                time,
+                recipe.isPublic ? null : "Only you",
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </span>
