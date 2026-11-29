@@ -311,6 +311,38 @@ export enum CompareMeasure {
   COUNT = "count",
 }
 
+// Menus. Course kinds are fixed for now; menu_courses.label leaves room for
+// custom courses later.
+export enum MenuCourseKind {
+  APPETIZER = "appetizer",
+  SOUP_SALAD = "soup_salad",
+  MAIN = "main",
+  SIDE = "side",
+  DESSERT = "dessert",
+  DRINK = "drink",
+  OTHER = "other",
+}
+
+export enum MenuPrintTheme {
+  FINE_DINING = "fine_dining",
+  MARKET = "market",
+}
+
+export enum MenuPdfKind {
+  MENU = "menu",
+  PREP = "prep",
+}
+
+export enum PdfFontStyle {
+  NORMAL = "normal",
+  ITALIC = "italic",
+}
+
+export enum PaperSize {
+  LETTER = "letter",
+  A4 = "a4",
+}
+
 // Common type aliases for Pick/Omit patterns
 export type UserPreferencesSubset = Pick<
   User,

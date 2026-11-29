@@ -7,6 +7,7 @@ import {
   type LucideIcon,
   NotebookText,
   Tags,
+  UtensilsCrossed,
 } from "lucide-react";
 import { NavCountKey } from "@/lib/types";
 
@@ -39,6 +40,7 @@ export const PRIMARY_NAV: NavItem[] = [
     countKey: NavCountKey.FAVOURITES,
   },
   { title: "Lists", href: "/recipes/lists", icon: LayoutList },
+  { title: "Menus", href: "/menus", icon: UtensilsCrossed },
   { title: "Journal", href: "/journal", icon: BookHeart },
   { title: "Recent", href: "/recipes/recent", icon: Clock },
   { title: "Tags", href: "/recipes/tags", icon: Tags },
@@ -48,7 +50,7 @@ export const MOBILE_NAV: NavItem[] = [
   PRIMARY_NAV[0],
   PRIMARY_NAV[1],
   { ...PRIMARY_NAV[3], matchPrefixes: ["/recipes/favourites"] },
-  PRIMARY_NAV[4],
+  PRIMARY_NAV[5],
 ];
 
 export const QUICK_PICKS: QuickPick[] = [
