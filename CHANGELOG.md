@@ -4,6 +4,21 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.25 — 2026-11-29
+
+A small release that makes it easier to tell whose recipe is whose when searching.
+
+### What's Changed
+
+#### Improvements
+- Quick search results now show who added each recipe, next to the cuisine and cooking time. Your own recipes show as "You", so in a shared kitchen you can tell your version of a dish from someone else's.
+
+### Docker
+
+```bash
+docker pull ghcr.io/reecerose/tastebase:0.1.25
+```
+
 ## v0.1.24 — 2026-11-29
 
 Plan a holiday meal from first prep task to printed menu card with the new Menus page.
