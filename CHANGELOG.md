@@ -4,6 +4,30 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.24 — 2026-11-29
+
+Plan a holiday meal from first prep task to printed menu card with the new Menus page.
+
+### What's Changed
+
+#### Features
+
+- **Menus:** Plan a dated meal such as Christmas or Thanksgiving at `/menus`. Arrange dishes into courses, each with its own serving time. A dish can be one of your recipes or just a name, and it keeps its title if the recipe is later deleted.
+- **Prep timeline:** Write your own prep tasks and set how many days before the event each one happens. A task can point to specific steps in a dish's recipe, and the menu tells you if those steps have changed since you linked them.
+- **Printable menu cards:** Print a menu card for the table in one of two styles, Market or Fine dining (set in Cormorant Garamond).
+- **Prep sheet:** Print your prep timeline as a checklist to use in the kitchen.
+- **Sharing:** Share a menu so everyone on your instance can see it. Only the person who made it can change it.
+
+#### Improvements
+
+- Menus now has its own link in the navigation.
+
+### Docker
+
+```bash
+docker pull ghcr.io/reecerose/tastebase:0.1.24
+```
+
 ## v0.1.23 — 2026-11-24
 
 Recipe imports now keep more of what the original page offers: tips, full timings and video links.
