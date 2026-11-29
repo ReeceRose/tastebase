@@ -51,6 +51,20 @@ interface MenuTaskDialogProps {
 }
 
 const NO_DISH = "none";
+
+function dishStepsNote(dish: MenuDish): string {
+  if (!dish.recipeId)
+    return `${dish.title} isn't linked to a recipe, so there are no steps to tick. Edit the dish on the menu to link one.`;
+  if (!dish.recipeSlug)
+    return `The recipe for ${dish.title} was deleted or isn't shared with you, so its steps can't be shown.`;
+  return `The recipe for ${dish.title} has no steps yet.`;
+}
+
+function dishOptionHint(dish: MenuDish): string {
+  if (!dish.recipeId) return "no recipe";
+  if (dish.steps.length === 0) return "no steps";
+  return dish.steps.length === 1 ? "1 step" : `${dish.steps.length} steps`;
+}
 const DAY_OFFSETS = [0, -1, -2, -3, -4, -5, -6, -7];
 
 export function MenuTaskDialog({
@@ -198,7 +212,12 @@ export function MenuTaskDialog({
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Dish</Label>
+            <Label>
+              Dish{" "}
+              <span className="font-normal text-muted-foreground">
+                (optional)
+              </span>
+            </Label>
             <Select
               value={dishId}
               onValueChange={(value) => {
@@ -213,12 +232,24 @@ export function MenuTaskDialog({
                 <SelectItem value={NO_DISH}>Not for one dish</SelectItem>
                 {dishes.map((item) => (
                   <SelectItem key={item.id} value={item.id}>
-                    {item.title}
+                    {item.title}{" "}
+                    <span className="text-muted-foreground">
+                      · {dishOptionHint(item)}
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            <p className="text-meta text-muted-foreground">
+              Pick a dish from this menu, then tick the recipe steps this task
+              covers.
+            </p>
           </div>
+          {dish && dish.steps.length === 0 && (
+            <p className="rounded-control bg-muted/60 p-3 text-meta text-muted-foreground">
+              {dishStepsNote(dish)}
+            </p>
+          )}
           {dish && dish.steps.length > 0 && (
             <fieldset className="space-y-2">
               <legend className="text-sm font-semibold">

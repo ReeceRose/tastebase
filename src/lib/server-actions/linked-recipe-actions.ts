@@ -4,9 +4,10 @@ import { and, asc, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { recipeIngredients, recipes } from "@/db/schema.recipes";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
+import { findRecipeSummaries } from "@/lib/search/recipe-summaries";
 import { contains, likePattern } from "@/lib/search/recipe-text-search";
 import { getAuthenticatedUser } from "@/lib/server-actions/base";
-import type { LinkedRecipe } from "@/lib/types/recipe-types";
+import type { LinkedRecipe, RecipeSummary } from "@/lib/types/recipe-types";
 import { isNextRedirectError } from "@/lib/utils";
 import { recipeIsVisibleTo } from "@/lib/utils/linked-recipes";
 
@@ -20,10 +21,15 @@ interface LinkableRecipeResult {
   recipes: LinkedRecipe[];
 }
 
+interface LinkableRecipeSearchResult {
+  success: boolean;
+  recipes: RecipeSummary[];
+}
+
 export async function searchLinkableRecipes(
   query: string,
   excludeRecipeId: string | null,
-): Promise<LinkableRecipeResult> {
+): Promise<LinkableRecipeSearchResult> {
   try {
     const user = await getAuthenticatedUser();
     const words = query
@@ -32,18 +38,15 @@ export async function searchLinkableRecipes(
       .filter(Boolean)
       .map((word) => contains(recipes.title, likePattern(word)));
 
-    const found = await db
-      .select({ id: recipes.id, slug: recipes.slug, title: recipes.title })
-      .from(recipes)
-      .where(
-        and(
-          recipeIsVisibleTo(user.id),
-          ...(excludeRecipeId ? [ne(recipes.id, excludeRecipeId)] : []),
-          ...words,
-        ),
-      )
-      .orderBy(asc(recipes.title))
-      .limit(RESULT_LIMIT);
+    const found = await findRecipeSummaries({
+      userId: user.id,
+      where: and(
+        ...(excludeRecipeId ? [ne(recipes.id, excludeRecipeId)] : []),
+        ...words,
+      ),
+      orderBy: [asc(recipes.title)],
+      limit: RESULT_LIMIT,
+    });
 
     return { success: true, recipes: found };
   } catch (error) {

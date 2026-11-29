@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { LinkRecipeResultsSkeleton } from "@/components/skeletons/link-recipe-results-skeleton";
 import {
@@ -10,9 +11,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import { useDebouncedValue } from "@/hooks/use-debounced-search";
 import { searchLinkableRecipes } from "@/lib/server-actions/linked-recipe-actions";
-import type { LinkedRecipe } from "@/lib/types/recipe-types";
+import { AvatarSize } from "@/lib/types";
+import type { LinkedRecipe, RecipeSummary } from "@/lib/types/recipe-types";
+import { cn } from "@/lib/utils";
+import { swatchClasses } from "@/lib/utils/swatches";
+import { formatTotalTime } from "@/lib/utils/time-formatting";
 
 const SEARCH_DELAY_MS = 200;
 
@@ -28,7 +34,7 @@ export function LinkRecipeSearch({
   onSelect,
 }: LinkRecipeSearchProps) {
   const [query, setQuery] = useState(initialQuery);
-  const [results, setResults] = useState<LinkedRecipe[] | null>(null);
+  const [results, setResults] = useState<RecipeSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const search = useDebouncedValue(query, SEARCH_DELAY_MS);
 
@@ -74,9 +80,50 @@ export function LinkRecipeSearch({
               <button
                 type="button"
                 onClick={() => onSelect(recipe)}
-                className="block min-h-11 w-full truncate rounded-control px-3 py-2.5 text-left outline-none hover:bg-foreground/5 focus-visible:ring-[3px] focus-visible:ring-ring"
+                className="flex w-full items-center gap-3 rounded-control p-2 text-left outline-none hover:bg-foreground/5 focus-visible:ring-[3px] focus-visible:ring-ring"
               >
-                {recipe.title}
+                <span
+                  className={cn(
+                    "relative size-12 shrink-0 overflow-hidden rounded-control",
+                    swatchClasses(recipe.swatch).bg,
+                  )}
+                >
+                  {recipe.heroImage && (
+                    <Image
+                      src={`/api/recipes/images/${recipe.heroImage.filename}`}
+                      alt=""
+                      fill
+                      sizes="48px"
+                      className="object-cover"
+                      unoptimized
+                    />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-extrabold">
+                    {recipe.title}
+                  </span>
+                  <span className="block truncate text-meta text-muted-foreground">
+                    {[
+                      recipe.source,
+                      recipe.cuisine,
+                      formatTotalTime(recipe.totalMinutes),
+                      recipe.isPublic ? null : "Only you",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  {recipe.description && (
+                    <span className="block truncate text-meta text-muted-foreground">
+                      {recipe.description}
+                    </span>
+                  )}
+                </span>
+                <MemberAvatar
+                  userId={recipe.author.id}
+                  name={recipe.author.name}
+                  size={AvatarSize.SM}
+                />
               </button>
             </li>
           ))}
