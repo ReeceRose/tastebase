@@ -8,6 +8,7 @@ import {
   recipeViews,
 } from "@/db/schema.recipes";
 import type { RecipeHeroImage, RecipeSummary } from "@/lib/types";
+import { recipeSourceKey } from "@/lib/utils/recipe-source";
 import { resolveSwatch } from "@/lib/utils/swatches";
 import { recipeTotalMinutes } from "@/lib/utils/time-formatting";
 
@@ -30,6 +31,8 @@ const summaryColumns = {
   difficulty: recipes.difficulty,
   cuisine: recipes.cuisine,
   isPublic: recipes.isPublic,
+  sourceUrl: recipes.sourceUrl,
+  sourceName: recipes.sourceName,
   createdAt: recipes.createdAt,
   authorId: recipes.userId,
   authorName: users.name,
@@ -111,6 +114,7 @@ async function hydrate(
     difficulty: row.difficulty,
     cuisine: row.cuisine,
     isPublic: row.isPublic,
+    source: recipeSourceKey(row.sourceUrl, row.sourceName),
     author: { id: row.authorId, name: row.authorName ?? "Someone" },
     heroImage: heroByRecipe.get(row.id) ?? null,
     isFavourite: favouriteIds.has(row.id),

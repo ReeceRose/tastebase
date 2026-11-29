@@ -120,7 +120,7 @@ export function GlobalSearchModal({
             </span>
             <span className="block truncate text-meta font-normal text-muted-foreground">
               {[
-                recipe.author.id === userId ? "You" : recipe.author.name,
+                recipe.source,
                 recipe.cuisine,
                 time,
                 recipe.isPublic ? null : "Only you",

@@ -218,6 +218,7 @@ export interface RecipeSummary {
   difficulty: RecipeDifficulty | null;
   cuisine: string | null;
   isPublic: boolean;
+  source: string | null;
   author: RecipeAuthor;
   heroImage: RecipeHeroImage | null;
   isFavourite: boolean;
