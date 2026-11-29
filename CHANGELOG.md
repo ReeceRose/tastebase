@@ -4,6 +4,21 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.26 — 2026-11-29
+
+A small tweak to global search, so you can see where a recipe came from at a glance.
+
+### What's Changed
+
+#### Improvements
+- Search results now show where each recipe came from (the site or source name) instead of who added it. The source sits next to the cuisine, total time and the "Only you" label.
+
+### Docker
+
+```
+docker pull ghcr.io/reecerose/tastebase:0.1.26
+```
+
 ## v0.1.25 — 2026-11-29
 
 A small release that makes it easier to tell whose recipe is whose when searching.
