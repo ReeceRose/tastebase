@@ -53,7 +53,7 @@ export function LinkRecipeSearch({
   }, [search, excludeRecipeId]);
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3">
       <Input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
@@ -74,7 +74,7 @@ export function LinkRecipeSearch({
         </p>
       )}
       {results !== null && results.length > 0 && (
-        <ul className="space-y-1">
+        <ul className="min-w-0 space-y-1">
           {results.map((recipe) => (
             <li key={recipe.id}>
               <button

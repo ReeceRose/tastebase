@@ -110,7 +110,7 @@ export function MenuDishDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
-        <form onSubmit={submit} className="space-y-5">
+        <form onSubmit={submit} className="min-w-0 space-y-5">
           <DialogHeader>
             <DialogTitle>{dish ? "Edit dish" : "Add a dish"}</DialogTitle>
             <DialogDescription>

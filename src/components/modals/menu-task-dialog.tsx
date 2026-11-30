@@ -146,7 +146,7 @@ export function MenuTaskDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
-        <form onSubmit={submit} className="space-y-5">
+        <form onSubmit={submit} className="min-w-0 space-y-5">
           <DialogHeader>
             <DialogTitle>{task ? "Edit task" : "Add a task"}</DialogTitle>
             <DialogDescription>
