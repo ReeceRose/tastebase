@@ -4,6 +4,22 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.28 — 2026-11-30
+
+A small fix release that makes the menu and recipe dialogs behave properly.
+
+### What's Changed
+
+#### Fixes
+- Dropdown menus, select lists and tooltips now open on top of dialogs instead of hiding behind them.
+- Long content no longer spills out of the dialogs for linking a recipe and for adding dishes and prep tasks to a menu.
+
+### Docker
+
+```bash
+docker pull ghcr.io/reecerose/tastebase:0.1.28
+```
+
 ## v0.1.27 — 2026-11-30
 
 The recipe picker now shows more about each recipe, and menu prep tasks tell you why a dish has no steps to pick.
