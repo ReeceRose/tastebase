@@ -4,6 +4,25 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.27 — 2026-11-30
+
+The recipe picker now shows more about each recipe, and menu prep tasks tell you why a dish has no steps to pick.
+
+### What's Changed
+
+#### Features
+- **Recipe details in the picker**: when you link a recipe, each search result now shows its photo or colour, source, cuisine, total time and short description, plus the avatar of whoever added it. Your private recipes are marked "Only you".
+
+#### Improvements
+- **Clearer menu prep tasks**: the dish list shows how many steps each dish has, or "no recipe" if it isn't linked to one. The dish field is marked optional, with a short line on how to link a task to recipe steps.
+- **No more empty step lists**: if a dish has no steps to tick, the task dialog says why. The dish may not be linked to a recipe, the recipe may have been deleted or not shared with you, or it may have no steps yet.
+
+### Docker
+
+```bash
+docker pull ghcr.io/reecerose/tastebase:0.1.27
+```
+
 ## v0.1.26 — 2026-11-29
 
 A small tweak to global search, so you can see where a recipe came from at a glance.
