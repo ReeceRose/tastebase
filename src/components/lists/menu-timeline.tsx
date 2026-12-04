@@ -227,6 +227,7 @@ export function MenuTimeline({ menu }: MenuTimelineProps) {
           eventDate={menu.eventDate}
           task={editor?.task ?? null}
           dishes={dishes}
+          tasks={tasks}
         />
       )}
     </Panel>

@@ -48,9 +48,29 @@ interface MenuTaskDialogProps {
   eventDate: string;
   task: MenuTask | null;
   dishes: MenuDish[];
+  tasks: MenuTask[];
 }
 
 const NO_DISH = "none";
+
+function fullyPlannedDishIds(
+  dishes: MenuDish[],
+  tasks: MenuTask[],
+  editingId: string | null,
+): Set<string> {
+  const planned = new Set<string>();
+  for (const dish of dishes) {
+    if (dish.steps.length === 0) continue;
+    const covered = new Set(
+      tasks
+        .filter((other) => other.itemId === dish.id && other.id !== editingId)
+        .flatMap((other) => other.stepNumbers),
+    );
+    if (dish.steps.every((step) => covered.has(step.number)))
+      planned.add(dish.id);
+  }
+  return planned;
+}
 
 function dishStepsNote(dish: MenuDish): string {
   if (!dish.recipeId)
@@ -74,6 +94,7 @@ export function MenuTaskDialog({
   eventDate,
   task,
   dishes,
+  tasks,
 }: MenuTaskDialogProps) {
   const labelId = useId();
   const timeId = useId();
@@ -98,6 +119,11 @@ export function MenuTaskDialog({
   }, [open, task]);
 
   const dish = dishes.find((item) => item.id === dishId) ?? null;
+  const planned = fullyPlannedDishIds(dishes, tasks, task?.id ?? null);
+  const dishOptions = [
+    ...dishes.filter((item) => !planned.has(item.id)),
+    ...dishes.filter((item) => planned.has(item.id)),
+  ];
   const offsets = DAY_OFFSETS.includes(Number(dayOffset))
     ? DAY_OFFSETS
     : [...DAY_OFFSETS, Number(dayOffset)].sort((a, b) => b - a);
@@ -230,14 +256,24 @@ export function MenuTaskDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NO_DISH}>Not for one dish</SelectItem>
-                {dishes.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.title}{" "}
-                    <span className="text-muted-foreground">
-                      · {dishOptionHint(item)}
-                    </span>
-                  </SelectItem>
-                ))}
+                {dishOptions.map((item) =>
+                  planned.has(item.id) ? (
+                    <SelectItem
+                      key={item.id}
+                      value={item.id}
+                      className="text-muted-foreground"
+                    >
+                      {item.title} · all steps in tasks
+                    </SelectItem>
+                  ) : (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.title}{" "}
+                      <span className="text-muted-foreground">
+                        · {dishOptionHint(item)}
+                      </span>
+                    </SelectItem>
+                  ),
+                )}
               </SelectContent>
             </Select>
             <p className="text-meta text-muted-foreground">
