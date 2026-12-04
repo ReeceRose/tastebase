@@ -34,6 +34,7 @@ import {
 } from "@/lib/server-actions/menu-task-actions";
 import { ButtonVariant } from "@/lib/types";
 import type { MenuDish, MenuTask } from "@/lib/types/menu-types";
+import { cn } from "@/lib/utils";
 import {
   dayOffsetLabel,
   formatShortMenuDate,
@@ -53,6 +54,21 @@ interface MenuTaskDialogProps {
 
 const NO_DISH = "none";
 
+function stepsInOtherTasks(
+  dishId: string,
+  tasks: MenuTask[],
+  editingId: string | null,
+): Map<number, string> {
+  const covered = new Map<number, string>();
+  for (const other of tasks) {
+    if (other.itemId !== dishId || other.id === editingId) continue;
+    for (const number of other.stepNumbers) {
+      if (!covered.has(number)) covered.set(number, other.label);
+    }
+  }
+  return covered;
+}
+
 function fullyPlannedDishIds(
   dishes: MenuDish[],
   tasks: MenuTask[],
@@ -61,11 +77,7 @@ function fullyPlannedDishIds(
   const planned = new Set<string>();
   for (const dish of dishes) {
     if (dish.steps.length === 0) continue;
-    const covered = new Set(
-      tasks
-        .filter((other) => other.itemId === dish.id && other.id !== editingId)
-        .flatMap((other) => other.stepNumbers),
-    );
+    const covered = stepsInOtherTasks(dish.id, tasks, editingId);
     if (dish.steps.every((step) => covered.has(step.number)))
       planned.add(dish.id);
   }
@@ -120,6 +132,9 @@ export function MenuTaskDialog({
 
   const dish = dishes.find((item) => item.id === dishId) ?? null;
   const planned = fullyPlannedDishIds(dishes, tasks, task?.id ?? null);
+  const coveredElsewhere = dish
+    ? stepsInOtherTasks(dish.id, tasks, task?.id ?? null)
+    : new Map<number, string>();
   const dishOptions = [
     ...dishes.filter((item) => !planned.has(item.id)),
     ...dishes.filter((item) => planned.has(item.id)),
@@ -298,29 +313,50 @@ export function MenuTaskDialog({
                   save.
                 </p>
               )}
-              <ul className="max-h-72 space-y-1 overflow-y-auto rounded-control bg-muted/60 p-2">
-                {dish.steps.map((step) => (
-                  <li
-                    key={step.number}
-                    className="flex items-start gap-3 rounded-control p-2 hover:bg-background"
-                  >
-                    <Checkbox
-                      id={`${stepsId}-${step.number}`}
-                      checked={steps.includes(step.number)}
-                      onCheckedChange={(checked) =>
-                        toggleStep(step.number, checked === true)
-                      }
-                      className="mt-0.5"
-                    />
-                    <label
-                      htmlFor={`${stepsId}-${step.number}`}
-                      className="cursor-pointer text-meta"
+              <ul className="relative max-h-72 space-y-1 overflow-y-auto rounded-control bg-muted/60 p-2">
+                {dish.steps.map((step) => {
+                  const otherTask = steps.includes(step.number)
+                    ? null
+                    : (coveredElsewhere.get(step.number) ?? null);
+                  return (
+                    <li
+                      key={step.number}
+                      className={cn(
+                        "flex items-start gap-3 rounded-control p-2",
+                        otherTask
+                          ? "text-muted-foreground"
+                          : "hover:bg-background",
+                      )}
                     >
-                      <span className="font-semibold">{step.number}.</span>{" "}
-                      <span className="line-clamp-3">{step.text}</span>
-                    </label>
-                  </li>
-                ))}
+                      <Checkbox
+                        id={`${stepsId}-${step.number}`}
+                        checked={
+                          otherTask !== null || steps.includes(step.number)
+                        }
+                        disabled={otherTask !== null}
+                        onCheckedChange={(checked) =>
+                          toggleStep(step.number, checked === true)
+                        }
+                        className="mt-0.5"
+                      />
+                      <label
+                        htmlFor={`${stepsId}-${step.number}`}
+                        className={cn(
+                          "text-meta",
+                          otherTask ? "cursor-default" : "cursor-pointer",
+                        )}
+                      >
+                        <span className="font-semibold">{step.number}.</span>{" "}
+                        {otherTask && (
+                          <span className="font-semibold">
+                            In “{otherTask}”
+                          </span>
+                        )}
+                        <span className="line-clamp-3">{step.text}</span>
+                      </label>
+                    </li>
+                  );
+                })}
               </ul>
             </fieldset>
           )}

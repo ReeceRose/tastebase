@@ -187,7 +187,7 @@ export function RecipeRefreshDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6">
+        <div className="relative -mx-6 min-h-0 flex-1 overflow-y-auto px-6">
           {!loaded && !error && <RecipeRefreshSkeleton />}
           {error && <p className="text-destructive">{error}</p>}
           {loaded && sections.length === 0 && (
