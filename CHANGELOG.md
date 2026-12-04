@@ -4,6 +4,24 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.30 — 2026-12-04
+
+A small menu planning update: when you link a task to a recipe's steps, you can now see which steps other tasks already cover.
+
+### What's Changed
+
+#### Features
+- In the menu task dialog, steps that another task for the same dish already covers now show as ticked and greyed out, labelled with that task's name (for example, In "Make the gravy base"). That makes it easy to spot gaps and avoid planning the same step twice.
+
+#### Fixes
+- Lists that scroll inside the menu task dialog and the "Update from source" dialog now keep their contents in place while you scroll.
+
+### Docker
+
+```
+docker pull ghcr.io/reecerose/tastebase:0.1.30
+```
+
 ## v0.1.29 — 2026-12-04
 
 A small polish release for menu planning.
