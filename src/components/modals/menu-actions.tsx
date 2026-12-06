@@ -73,6 +73,7 @@ export function MenuActions({ menu }: MenuActionsProps) {
       subtitle: "",
       showDescriptions: false,
       showTimes: true,
+      pagePerCourse: false,
       paper: PaperSize.LETTER,
     },
     false,

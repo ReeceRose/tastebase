@@ -159,6 +159,14 @@ export function menuDishes(courses: MenuCourse[]): MenuDish[] {
   return courses.flatMap((course) => course.dishes);
 }
 
+export function splitMenuPages(
+  courses: MenuCourse[],
+  pagePerCourse: boolean,
+): MenuCourse[][] {
+  if (!pagePerCourse || courses.length === 0) return [courses];
+  return courses.map((course) => [course]);
+}
+
 export function stepGaps(
   courses: MenuCourse[],
   tasks: MenuTask[],

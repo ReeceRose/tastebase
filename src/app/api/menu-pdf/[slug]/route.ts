@@ -32,14 +32,23 @@ export async function GET(
       return NextResponse.json({ error: "Menu not found" }, { status: 404 });
     }
 
-    const { kind, theme, subtitle, descriptions, times, paper, download } =
-      query.data;
+    const {
+      kind,
+      theme,
+      subtitle,
+      descriptions,
+      times,
+      perCourse,
+      paper,
+      download,
+    } = query.data;
     const pdf = await renderMenuPdf(menu, {
       kind,
       theme,
       subtitle,
       showDescriptions: descriptions,
       showTimes: times,
+      pagePerCourse: perCourse,
       paper,
     });
 

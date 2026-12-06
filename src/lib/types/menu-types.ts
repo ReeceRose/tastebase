@@ -121,6 +121,7 @@ export interface MenuPdfChoices {
   subtitle: string;
   showDescriptions: boolean;
   showTimes: boolean;
+  pagePerCourse: boolean;
   paper: PaperSize;
 }
 

@@ -19,6 +19,7 @@ export function menuPdfUrl(
     if (choices.subtitle.trim()) query.set("subtitle", choices.subtitle.trim());
     query.set("descriptions", choices.showDescriptions ? "1" : "0");
     if (choices.showTimes) query.set("times", "1");
+    if (choices.pagePerCourse) query.set("perCourse", "1");
   }
   if (choices.paper !== PaperSize.LETTER) query.set("paper", choices.paper);
   if (download) query.set("download", "1");

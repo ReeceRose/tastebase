@@ -61,10 +61,12 @@ export function MenuPrintDialog({
   const subtitleId = useId();
   const descriptionsId = useId();
   const timesId = useId();
+  const perCourseId = useId();
   const [theme, setTheme] = useState(menu.printTheme);
   const [subtitle, setSubtitle] = useState(menu.printSubtitle ?? "");
   const [showDescriptions, setShowDescriptions] = useState(true);
   const [showTimes, setShowTimes] = useState(false);
+  const [pagePerCourse, setPagePerCourse] = useState(false);
   const [paper, setPaper] = useState<PaperSize>(PaperSize.LETTER);
   const [attempt, setAttempt] = useState(0);
   const previewSubtitle = useDebouncedValue(subtitle, SUBTITLE_DELAY_MS);
@@ -74,6 +76,7 @@ export function MenuPrintDialog({
     subtitle,
     showDescriptions,
     showTimes,
+    pagePerCourse,
     paper,
   };
 
@@ -137,6 +140,14 @@ export function MenuPrintDialog({
                 id={timesId}
                 checked={showTimes}
                 onCheckedChange={setShowTimes}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor={perCourseId}>A page for each course</Label>
+              <Switch
+                id={perCourseId}
+                checked={pagePerCourse}
+                onCheckedChange={setPagePerCourse}
               />
             </div>
             <SegmentedControl

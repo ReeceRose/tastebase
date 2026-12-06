@@ -106,6 +106,7 @@ export const menuPdfQuerySchema = z.object({
   subtitle: z.string().trim().max(MENU_SUBTITLE_MAX).default(""),
   descriptions: z.stringbool().default(true),
   times: z.stringbool().default(false),
+  perCourse: z.stringbool().default(false),
   paper: z.enum(PaperSize).default(PaperSize.LETTER),
   download: z.stringbool().default(false),
 });

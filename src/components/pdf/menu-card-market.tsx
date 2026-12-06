@@ -7,7 +7,7 @@ import {
 import { PDF_FONT_FAMILY } from "@/lib/pdf/recipe-pdf-fonts";
 import { PaperSize } from "@/lib/types";
 import type { MenuCardProps } from "@/lib/types/menu-pdf-types";
-import { courseLabel, formatClock } from "@/lib/utils/menus";
+import { courseLabel, formatClock, splitMenuPages } from "@/lib/utils/menus";
 
 const styles = StyleSheet.create({
   page: {
@@ -45,46 +45,52 @@ const styles = StyleSheet.create({
 export function MenuCardMarket({ menu, choices, dateLabel }: MenuCardProps) {
   const colours = PDF_SWATCH_COLOURS[menu.swatch];
   const courses = menu.courses.filter((course) => course.dishes.length > 0);
+  const pages = splitMenuPages(courses, choices.pagePerCourse);
 
   return (
     <Document title={menu.title} author={menu.ownerName}>
-      <Page
-        size={choices.paper === PaperSize.A4 ? "A4" : "LETTER"}
-        style={styles.page}
-      >
-        <View
-          style={[
-            styles.hero,
-            { backgroundColor: colours.bg, color: colours.fg },
-          ]}
+      {pages.map((pageCourses) => (
+        <Page
+          key={pageCourses[0]?.id ?? "empty"}
+          size={choices.paper === PaperSize.A4 ? "A4" : "LETTER"}
+          style={styles.page}
         >
-          {choices.subtitle ? (
-            <Text style={styles.subtitle}>{choices.subtitle}</Text>
-          ) : null}
-          <Text style={styles.title}>{menu.title}</Text>
-          <Text style={styles.date}>{dateLabel}</Text>
-        </View>
-        {courses.map((course) => (
-          <View key={course.id} style={styles.course} wrap={false}>
-            <View style={styles.courseHeader}>
-              <Text style={styles.courseName}>{courseLabel(course)}</Text>
-              {choices.showTimes && course.serveTime ? (
-                <Text style={styles.courseTime}>
-                  {formatClock(course.serveTime)}
-                </Text>
-              ) : null}
-            </View>
-            {course.dishes.map((dish) => (
-              <View key={dish.id} style={styles.dish}>
-                <Text style={styles.dishName}>{dish.title}</Text>
-                {choices.showDescriptions && dish.description ? (
-                  <Text style={styles.dishDescription}>{dish.description}</Text>
+          <View
+            style={[
+              styles.hero,
+              { backgroundColor: colours.bg, color: colours.fg },
+            ]}
+          >
+            {choices.subtitle ? (
+              <Text style={styles.subtitle}>{choices.subtitle}</Text>
+            ) : null}
+            <Text style={styles.title}>{menu.title}</Text>
+            <Text style={styles.date}>{dateLabel}</Text>
+          </View>
+          {pageCourses.map((course) => (
+            <View key={course.id} style={styles.course} wrap={false}>
+              <View style={styles.courseHeader}>
+                <Text style={styles.courseName}>{courseLabel(course)}</Text>
+                {choices.showTimes && course.serveTime ? (
+                  <Text style={styles.courseTime}>
+                    {formatClock(course.serveTime)}
+                  </Text>
                 ) : null}
               </View>
-            ))}
-          </View>
-        ))}
-      </Page>
+              {course.dishes.map((dish) => (
+                <View key={dish.id} style={styles.dish}>
+                  <Text style={styles.dishName}>{dish.title}</Text>
+                  {choices.showDescriptions && dish.description ? (
+                    <Text style={styles.dishDescription}>
+                      {dish.description}
+                    </Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          ))}
+        </Page>
+      ))}
     </Document>
   );
 }
