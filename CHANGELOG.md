@@ -4,6 +4,27 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.35 — 2026-12-06
+
+Menu shopping lists now include the ingredients of linked recipes and add up more of your lines correctly.
+
+### What's Changed
+
+#### Features
+- **Linked recipes go on the shopping list.** If a dish's ingredient links to another recipe, like a sauce or a stock, the list shows that recipe's ingredients instead of the single linked line. Each one is scaled to the dish's servings and labelled with where it came from (for example "Arancini › Arrabbiata sauce"). Links can go up to three levels deep. Recipes you can't see, and links that loop back on themselves, stay as written.
+
+#### Improvements
+- "Juice of 1 lemon", "zest of half a lime" and similar lines now count as lemons, limes or oranges, so they add up with whole fruit on the list.
+- Older imported lines that kept the unit in the name ("1 packed cups basil") now add up with the rest.
+- Sizes left in a name ("8 to 10 ounce each chicken breasts", "28-oz can tomatoes") no longer stop the line from matching the same ingredient elsewhere.
+- The printed shopping list PDF uses the same linked-recipe rules.
+
+### Docker
+
+```
+docker pull ghcr.io/reecerose/tastebase:0.1.35
+```
+
 ## v0.1.34 — 2026-12-06
 
 Menus can now make a shopping list for the whole meal.
