@@ -36,7 +36,45 @@ const COUNT_NOUNS: Record<string, string> = {
   package: "packages",
   packet: "packets",
   bag: "bags",
+  lemon: "lemons",
+  lime: "limes",
+  orange: "oranges",
 };
+
+const UNIT_IN_NAME =
+  /^(?:(?:(?:lightly|firmly|loosely|tightly|well)[- ])?packed\s+|heaping\s+|level\s+)?(cups?|tablespoons?|teaspoons?|tbsp|tsp|ounces?|oz|pounds?|lbs?|grams?|g)\s+(?=\S)/i;
+const FRUIT_PART =
+  /^(?:the\s+)?(?:juice|zest|juice and zest|zest and juice)\s+of\s+(?:(an?|one|half an?|\d[\d/.\s]*|[½⅓¼¾])\s+)?(lemon|lime|orange)s?\b/i;
+
+function fruitCount(word: string | null): string {
+  const lower = word?.trim().toLowerCase() ?? "";
+  if (!lower || lower === "a" || lower === "an" || lower === "one") return "1";
+  if (lower.startsWith("half")) return "1/2";
+  return lower;
+}
+
+// Older imports left the unit in the name ("1" of "packed cups basil"), and
+// "juice of 1 lemon" has its amount in the name: both still add up
+function tidySource(source: ShoppingSource): ShoppingSource {
+  const name = source.name.trim();
+  if (!source.unit?.trim() && source.amount?.trim()) {
+    const unit = name.match(UNIT_IN_NAME);
+    if (unit) {
+      return { ...source, unit: unit[1], name: name.slice(unit[0].length) };
+    }
+  }
+  if (!source.amount?.trim()) {
+    const fruit = name.match(FRUIT_PART);
+    if (fruit) {
+      return {
+        ...source,
+        amount: fruitCount(fruit[1] ?? null),
+        unit: fruit[2].toLowerCase(),
+      };
+    }
+  }
+  return source;
+}
 
 const SIZE_WORDS = new Set([
   "small",
@@ -217,9 +255,10 @@ function asWritten(source: ShoppingSource, system: MeasurementUnit): string {
 
 // "385 ml + 2 + to taste": what to buy, adding up whatever adds up
 export function shoppingTotal(
-  sources: ShoppingSource[],
+  written: ShoppingSource[],
   system: MeasurementUnit,
 ): string {
+  const sources = written.map(tidySource);
   const measured: Measured[] = [];
   const counts = new Map<string, Measured[]>();
   const unmeasured = new Set<string>();

@@ -13,10 +13,11 @@ export async function renderMenuPdf(
   menu: MenuDetail,
   choices: MenuPdfChoices,
   system: MeasurementUnit,
+  viewerId: string,
 ): Promise<Buffer> {
   const props = { menu, choices, dateLabel: formatMenuDate(menu.eventDate) };
   if (choices.kind === MenuPdfKind.SHOPPING) {
-    const { sources, uncounted } = await loadMenuShoppingData(menu);
+    const { sources, uncounted } = await loadMenuShoppingData(menu, viewerId);
     const list = buildShoppingList(sources, menu.shoppingEdits, system);
     return renderToBuffer(
       <MenuShoppingListPdf

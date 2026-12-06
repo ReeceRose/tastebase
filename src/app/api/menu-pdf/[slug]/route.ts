@@ -55,6 +55,7 @@ export async function GET(
         paper,
       },
       measurementSystemFor(session.user.preferredWeightUnit ?? null),
+      session.user.id,
     );
 
     const disposition = download ? "attachment" : "inline";

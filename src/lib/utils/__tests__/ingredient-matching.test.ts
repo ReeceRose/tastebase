@@ -193,6 +193,9 @@ describe("ingredientKeys", () => {
     ["large shrimp, peeled and deveined", "Shrimp"],
     ["celery stalks, sliced", "Celery"],
     ["light or dark brown sugar", "Brown sugar"],
+    ["8 to 10 ounce each boneless skinless chicken breasts", "Chicken breasts"],
+    ["2 to 3 lb pork shoulder", "Pork shoulder"],
+    ["14-ounce can coconut milk", "Coconut milk"],
   ])("labels %s as %s", (name, label) => {
     expect(ingredientKeys(name).label).toBe(label);
   });

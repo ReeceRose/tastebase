@@ -122,6 +122,7 @@ const DESCRIPTORS = new Set([
   "shelled",
   "loosely",
   "about",
+  "each",
   "coarse",
   "good",
   "very",
@@ -313,6 +314,12 @@ function withSingularEnd(words: string[]): string {
   return [...words.slice(0, -1), singular(last)].join(" ");
 }
 
+// "8 to 10 ounce each chicken breasts" and "28-oz can tomatoes": sizes an
+// importer left in the name
+const MEASURE_IN_NAME =
+  /\b\d[\d/.,]*(?:\s*(?:-|–|to)\s*\d[\d/.,]*)?\s*-?(?:ounces?|oz|pounds?|lbs?|grams?|g|kg|ml|inch(?:es)?|in|cm)\b(?:\s+each)?/g;
+const NUMBER_RANGE = /\b\d[\d/.,]*\s*(?:-|–|to)\s*\d[\d/.,]*\b/g;
+
 // The first part of the name that says what the ingredient is: in
 // "boneless, skinless chicken thighs" that's the last part, not the first
 function namingSegment(text: string): string {
@@ -330,7 +337,9 @@ function mainPhrase(name: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/\([^)]*\)/g, " ")
-    .replace(/[“”"]/g, "");
+    .replace(/[“”"]/g, "")
+    .replace(MEASURE_IN_NAME, " ")
+    .replace(NUMBER_RANGE, " ");
   return namingSegment(cleaned)
     .replace(/\b(?:morton[’']?s|diamond crystal)\b/g, " ")
     .split(

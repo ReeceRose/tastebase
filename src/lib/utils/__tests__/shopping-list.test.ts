@@ -160,7 +160,9 @@ describe("shoppingTotal", () => {
     expect(shoppingTotal([source("egg yolks", "5 1/3", null)], METRIC)).toBe(
       "6",
     );
-    expect(shoppingTotal([source("lemon", "1/2", null)], METRIC)).toBe("1");
+    expect(shoppingTotal([source("lemon", "1/2", null)], METRIC)).toBe(
+      "1 lemon",
+    );
   });
 
   it("shows one dish's amount the way the recipe page does", () => {
@@ -170,6 +172,34 @@ describe("shoppingTotal", () => {
         IMPERIAL,
       ),
     ).toBe("1 ⅓ cups");
+  });
+
+  it("reads a unit an older import left in the name", () => {
+    expect(
+      shoppingTotal(
+        [
+          source("packed cups fresh basil leaves", "4", null),
+          source("basil", "1", "cup"),
+        ],
+        IMPERIAL,
+      ),
+    ).toBe("5 cups");
+  });
+
+  it("counts the fruit behind juice of a lemon", () => {
+    expect(
+      shoppingTotal(
+        [
+          source("juice of 1 lemon", null, null),
+          source("juice of ½ lemon", null, null),
+          source("lemon juice", "375", "ml"),
+        ],
+        METRIC,
+      ),
+    ).toBe("375 ml + 2 lemons");
+    expect(
+      shoppingTotal([source("zest of an orange", null, null)], METRIC),
+    ).toBe("1 orange");
   });
 
   it("is empty when nothing has an amount", () => {

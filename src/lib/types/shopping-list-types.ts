@@ -44,3 +44,30 @@ export interface MenuShoppingData {
   // Dishes with no recipe the viewer can see, so nothing to count
   uncounted: string[];
 }
+
+export interface ShoppingIngredientRow {
+  id: string;
+  recipeId: string;
+  name: string;
+  amount: string | null;
+  unit: string | null;
+  notes: string | null;
+  isOptional: boolean;
+  linkedRecipeId: string | null;
+}
+
+export interface ShoppingLinkedRecipe {
+  title: string;
+}
+
+// Ingredients by recipe, and the linked recipes the viewer may see
+export interface ShoppingRecipeData {
+  ingredients: Map<string, ShoppingIngredientRow[]>;
+  linked: Map<string, ShoppingLinkedRecipe>;
+}
+
+export interface ShoppingDish {
+  dishId: string;
+  dishTitle: string;
+  factor: number;
+}

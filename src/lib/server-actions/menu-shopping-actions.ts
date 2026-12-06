@@ -26,7 +26,7 @@ export async function getMenuShoppingData(
     const user = await getAuthenticatedUser();
     const menu = await loadMenuDetail(slug, user.id);
     if (!menu) return { success: false, error: "That menu wasn't found" };
-    return { success: true, data: await loadMenuShoppingData(menu) };
+    return { success: true, data: await loadMenuShoppingData(menu, user.id) };
   } catch (error) {
     if (isNextRedirectError(error)) throw error;
     logError(logger, "Failed to load shopping list", error, { slug });
