@@ -196,6 +196,11 @@ describe("ingredientKeys", () => {
     ["8 to 10 ounce each boneless skinless chicken breasts", "Chicken breasts"],
     ["2 to 3 lb pork shoulder", "Pork shoulder"],
     ["14-ounce can coconut milk", "Coconut milk"],
+    ["½ medium white or yellow onion (about ¾ cup)", "Onion"],
+    ["red or white onion", "Red onion"],
+    ["onion or shallot", "Onion"],
+    ["shallot or onion", "Shallot"],
+    ["green or red bell pepper", "Green bell pepper"],
   ])("labels %s as %s", (name, label) => {
     expect(ingredientKeys(name).label).toBe(label);
   });

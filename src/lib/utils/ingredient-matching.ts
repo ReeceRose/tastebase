@@ -196,7 +196,7 @@ const SYNONYMS: [RegExp, string][] = [
   [/\b(?:white|granulated|caster|castor|superfine|cane) sugar\b/, "sugar"],
   [/\b(?:demerara|turbinado|raw) sugar\b/, "turbinado sugar"],
   [/\b(?:scallions?|green onions?|spring onions?)\b/, "scallions"],
-  [/\b(?:yellow|brown|cooking) onions?\b/, "onion"],
+  [/\b(?:yellow|brown|white|sweet|spanish|cooking) onions?\b/, "onion"],
   [/\b(?:coriander leaf|coriander leaves|cilantro leaves)\b/, "cilantro"],
   [/\bcorn ?(?:flour|starch)\b/, "cornstarch"],
   [/\b(?:bicarbonate of soda|bicarb soda|bicarb)\b/, "baking soda"],
@@ -249,6 +249,25 @@ const SYNONYMS: [RegExp, string][] = [
   [/\bjalapeno peppers?\b/, "jalapeno"],
   [/^(?:ground )?pepper$/, "black pepper"],
 ];
+
+// Words that describe a kind rather than name a food: "white or yellow onion"
+const MODIFIERS = new Set([
+  "white",
+  "red",
+  "yellow",
+  "green",
+  "orange",
+  "brown",
+  "black",
+  "purple",
+  "golden",
+  "sweet",
+  "hot",
+  "mild",
+  "spanish",
+  "vidalia",
+  "baby",
+]);
 
 // Nouns a variety name leans on: "russet or Yukon Gold potatoes"
 const VARIETY_NOUNS = new Set([
@@ -367,12 +386,15 @@ function firstChoice(words: string[]): string[] {
   const before = words.slice(0, split);
   const after = words.slice(split + 1);
   if (before.length === 0) return firstChoice(after);
+  const noun = after[after.length - 1];
   if (
     before.length === 1 &&
-    after.length > 1 &&
-    VARIETY_NOUNS.has(singular(after[after.length - 1]))
+    (after.length > 1 || MODIFIERS.has(before[0])) &&
+    VARIETY_NOUNS.has(singular(noun))
   ) {
-    return [before[0], after[after.length - 1]];
+    const rest =
+      after.length > 2 && MODIFIERS.has(after[0]) ? after.slice(1) : [noun];
+    return [before[0], ...rest];
   }
   return before;
 }
