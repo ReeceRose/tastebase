@@ -11,6 +11,7 @@ import type {
   MenuTask,
 } from "@/lib/types/menu-types";
 import { stepsHaveChanged } from "@/lib/utils/menus";
+import { EMPTY_SHOPPING_EDITS } from "@/lib/utils/shopping-list";
 import { isRecipeSwatch, resolveSwatch } from "@/lib/utils/swatches";
 
 interface VisibleRecipe {
@@ -170,6 +171,7 @@ export async function loadMenuDetail(
     isPublic: row.isPublic,
     printTheme: row.printTheme,
     printSubtitle: row.printSubtitle,
+    shoppingEdits: row.shoppingEdits ?? EMPTY_SHOPPING_EDITS,
     isOwner: row.userId === viewerId,
     ownerName: menu.ownerName,
     courses,

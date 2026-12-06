@@ -5,6 +5,7 @@ import { MenuPage } from "@/components/layout/menu-page";
 import { MenuPageSkeleton } from "@/components/skeletons/menu-skeletons";
 import { auth } from "@/lib/auth/auth";
 import { getMenu } from "@/lib/server-actions/menu-actions";
+import { measurementSystemFor } from "@/lib/utils/user-preferences";
 
 interface MenuRouteProps {
   params: Promise<{ slug: string }>;
@@ -29,7 +30,10 @@ export default async function MenuRoute({ params }: MenuRouteProps) {
 
   return (
     <Suspense fallback={<MenuPageSkeleton />}>
-      <MenuPage slug={slug} />
+      <MenuPage
+        slug={slug}
+        system={measurementSystemFor(session.user.preferredWeightUnit ?? null)}
+      />
     </Suspense>
   );
 }

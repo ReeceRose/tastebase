@@ -5,6 +5,7 @@ import { MenuActions } from "@/components/modals/menu-actions";
 import { CircleMotif } from "@/components/ui/circle-motif";
 import { Panel } from "@/components/ui/panel";
 import { getMenu } from "@/lib/server-actions/menu-actions";
+import type { MeasurementUnit } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { formatCountdown, formatMenuDate, menuDishes } from "@/lib/utils/menus";
 import { getRequestTimeZone } from "@/lib/utils/request-time-zone";
@@ -13,9 +14,10 @@ import { dayKeyIn } from "@/lib/utils/time-zone";
 
 interface MenuPageProps {
   slug: string;
+  system: MeasurementUnit;
 }
 
-export async function MenuPage({ slug }: MenuPageProps) {
+export async function MenuPage({ slug, system }: MenuPageProps) {
   const [menu, zone] = await Promise.all([getMenu(slug), getRequestTimeZone()]);
   if (!menu) notFound();
 
@@ -51,7 +53,7 @@ export async function MenuPage({ slug }: MenuPageProps) {
             {menu.title}
           </h1>
           <p className="text-lead opacity-90">{facts.join(" · ")}</p>
-          <MenuActions menu={menu} />
+          <MenuActions menu={menu} system={system} />
         </div>
       </section>
 

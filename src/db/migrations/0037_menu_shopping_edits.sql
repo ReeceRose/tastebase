@@ -1,0 +1,1 @@
+ALTER TABLE `menus` ADD `shopping_edits` text;

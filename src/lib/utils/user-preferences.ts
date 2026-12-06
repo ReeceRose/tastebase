@@ -141,3 +141,11 @@ export function getPreferenceExamples(preferences: UserPreferences) {
     },
   };
 }
+
+export function measurementSystemFor(
+  preferred: string | null,
+): MeasurementUnit {
+  return preferred === MeasurementUnit.METRIC
+    ? MeasurementUnit.METRIC
+    : MeasurementUnit.IMPERIAL;
+}

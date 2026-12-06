@@ -5,6 +5,7 @@ import {
   MoreHorizontal,
   Pencil,
   Printer,
+  ShoppingBasket,
   Trash2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -12,6 +13,7 @@ import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { MenuDetailsDialog } from "@/components/modals/menu-details-dialog";
 import { MenuPrintDialog } from "@/components/modals/menu-print-dialog";
+import { MenuShoppingDialog } from "@/components/modals/menu-shopping-dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,17 +35,24 @@ import {
   deleteMenu,
   updateMenuDetails,
 } from "@/lib/server-actions/menu-actions";
-import { ButtonVariant, MenuPdfKind, PaperSize } from "@/lib/types";
+import {
+  ButtonVariant,
+  type MeasurementUnit,
+  MenuPdfKind,
+  PaperSize,
+} from "@/lib/types";
 import type { MenuDetail, MenuDetailsInput } from "@/lib/types/menu-types";
 import { menuPdfUrl } from "@/lib/utils/menu-pdf-url";
 
 interface MenuActionsProps {
   menu: MenuDetail;
+  system: MeasurementUnit;
 }
 
-export function MenuActions({ menu }: MenuActionsProps) {
+export function MenuActions({ menu, system }: MenuActionsProps) {
   const router = useRouter();
   const [printOpen, setPrintOpen] = useState(false);
+  const [shoppingOpen, setShoppingOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [isDeleting, startDeleting] = useTransition();
@@ -113,6 +122,13 @@ export function MenuActions({ menu }: MenuActionsProps) {
           Prep sheet
         </a>
       </Button>
+      <Button
+        variant={ButtonVariant.SECONDARY}
+        onClick={() => setShoppingOpen(true)}
+      >
+        <ShoppingBasket className="size-4" />
+        Shopping list
+      </Button>
       {menu.isOwner && (
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -141,6 +157,12 @@ export function MenuActions({ menu }: MenuActionsProps) {
         menu={menu}
         open={printOpen}
         onOpenChange={setPrintOpen}
+      />
+      <MenuShoppingDialog
+        menu={menu}
+        system={system}
+        open={shoppingOpen}
+        onOpenChange={setShoppingOpen}
       />
 
       {menu.isOwner && (

@@ -5,6 +5,7 @@ import type {
   PaperSize,
   RecipeSwatch,
 } from "@/lib/types";
+import type { ShoppingListEdits } from "@/lib/types/shopping-list-types";
 
 export interface MenuSummary {
   id: string;
@@ -74,6 +75,7 @@ export interface MenuDetail {
   isPublic: boolean;
   printTheme: MenuPrintTheme;
   printSubtitle: string | null;
+  shoppingEdits: ShoppingListEdits;
   isOwner: boolean;
   ownerName: string;
   courses: MenuCourse[];

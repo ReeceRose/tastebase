@@ -3,9 +3,9 @@ import type { MenuPdfChoices } from "@/lib/types/menu-types";
 
 export function menuPdfFilename(slug: string, kind: MenuPdfKind): string {
   const name = slug.replace(/[^a-zA-Z0-9-]/g, "-");
-  return kind === MenuPdfKind.PREP
-    ? `${name}-prep-plan.pdf`
-    : `${name}-menu.pdf`;
+  if (kind === MenuPdfKind.PREP) return `${name}-prep-plan.pdf`;
+  if (kind === MenuPdfKind.SHOPPING) return `${name}-shopping-list.pdf`;
+  return `${name}-menu.pdf`;
 }
 
 export function menuPdfUrl(

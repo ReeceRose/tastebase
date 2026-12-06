@@ -22,7 +22,7 @@ const LEADING_QUALIFIER =
 const PLACEHOLDER_UNIT = /^units?\s+(?=\S)/i;
 const VAGUE_QUALIFIER = /^(?:about|approx|around|roughly|nearly|almost|~)/i;
 const UNIT_QUALIFIER =
-  /^(heaping|heaped|scant|rounded|level|generous|good|small|medium|large|big|extra[- ]large)\s+/i;
+  /^(heaping|heaped|scant|rounded|level|generous|good|small|medium|large|big|extra[- ]large|(?:(?:lightly|firmly|loosely|tightly|well)[- ])?packed)\s+/i;
 // "Optional:", "(optional)" and "optional after baking:" all lead a line.
 const OPTIONAL_PREFIX =
   /^(?:optional\b([^:()]{0,30})[:\-–]\s*|\(optional\)\s*)/i;

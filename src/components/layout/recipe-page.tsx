@@ -94,7 +94,7 @@ export function RecipePage({
       <PhotoStrip images={recipe.images} title={recipe.title} />
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(300px,360px)_1fr] xl:grid-cols-[340px_1fr_280px]">
-        <div className="lg:sticky lg:top-6">
+        <div className="lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-3rem)] lg:flex-col">
           <IngredientPanel
             recipeId={recipe.id}
             ingredients={recipe.ingredients}
@@ -102,7 +102,7 @@ export function RecipePage({
             preferredSystem={measurementSystem}
           />
           {ingredientPhotos.length > 0 && (
-            <div className="mt-3">
+            <div className="mt-3 shrink-0">
               <PhotoStrip
                 images={ingredientPhotos}
                 title={`${recipe.title}, ingredients`}

@@ -63,27 +63,215 @@ const DESCRIPTORS = new Set([
   "a",
   "an",
   "the",
+  "cubed",
+  "halved",
+  "halves",
+  "quartered",
+  "trimmed",
+  "rinsed",
+  "drained",
+  "sifted",
+  "beaten",
+  "whisked",
+  "toasted",
+  "ripe",
+  "heaping",
+  "heaped",
+  "level",
+  "scant",
+  "generous",
+  "plain",
+  "uncooked",
+  "raw",
+  "cooked",
+  "boiling",
+  "lukewarm",
+  "tepid",
+  "ice-cold",
+  "low-sodium",
+  "reduced-sodium",
+  "no-salt-added",
+  "homemade",
+  "store-bought",
+  "thick-cut",
+  "thin-cut",
+  "center-cut",
+  "centre-cut",
+  "bone-in",
+  "skin-on",
+  "free-range",
+  "pasture-raised",
+  "lean",
+  "extra-lean",
+  "full-fat",
+  "low-fat",
+  "fat-free",
+  "nonfat",
+  "natural",
+  "unsweetened",
+  "dutch-process",
+  "dutch-processed",
+  "cracked",
+  "squeezed",
+  "freshly-squeezed",
+  "pitted",
+  "stemmed",
+  "cored",
+  "hulled",
+  "deveined",
+  "shelled",
+  "loosely",
+  "about",
+  "coarse",
+  "good",
+  "very",
+  "picked",
+  "cup",
+  "cups",
+  "tablespoon",
+  "tablespoons",
+  "tbsp",
+  "teaspoon",
+  "teaspoons",
+  "tsp",
+  "handful",
+  "handfuls",
+  "pinch",
+  "dash",
+  "bunch",
+  "bunches",
+  "sprig",
+  "sprigs",
+  "stalk",
+  "stalks",
+  "head",
+  "heads",
+  "piece",
+  "slice",
+  "slices",
+  "sheet",
+  "sheets",
+  "approximately",
+  "approx",
 ]);
 
+// Spices and herbs bought the same way whether a recipe says "dried" or
+// "ground". Ginger, coriander and mustard are left out: ground ginger isn't
+// fresh ginger, and plain "coriander" or "mustard" means something else.
+const HERBS_AND_SPICES =
+  "(?:oregano|basil|thyme|rosemary|parsley|dill|sage|tarragon|marjoram|mint|chives|cumin|cinnamon|nutmeg|allspice|cardamom|turmeric|paprika|smoked paprika|cayenne|cayenne pepper|cloves|black pepper|white pepper|fennel seeds?|chili powder|chipotle powder|ancho chili powder|italian seasoning)";
+const LEAFY_HERBS =
+  "(basil|mint|sage|parsley|cilantro|thyme|oregano|rosemary|dill|tarragon|marjoram)";
+const CHEESES =
+  "(cheddar|sharp cheddar|parmesan|mozzarella|feta|ricotta|gruyere|pecorino romano|pecorino|monterey jack|swiss|provolone|fontina|gouda|halloumi|mascarpone|manchego|emmental|asiago|havarti|brie|camembert)";
+
 const SYNONYMS: [RegExp, string][] = [
+  [new RegExp(`\\b(?:dried|ground) (?=${HERBS_AND_SPICES}\\b)`), ""],
+  [new RegExp(`\\b${CHEESES} cheese\\b`), "$1"],
+  [new RegExp(`\\b${LEAFY_HERBS} (?:leaves|leaf|sprigs?)\\b`), "$1"],
+  [new RegExp(`\\b(?:sprigs?|leaves) (?:of )?${LEAFY_HERBS}\\b`), "$1"],
+  [/\b(?:flat[- ]leaf|italian|curly) parsley\b/, "parsley"],
+  [/\b(?:parmigiano[- ]reggiano|parmigiano|grana padano)\b/, "parmesan"],
+  [/\bcayenne pepper\b/, "cayenne"],
+  [
+    /\b(?:crushed red pepper|red pepper flakes|chil[ei] flakes|chilli flakes|red chil[ei] flakes|crushed chil[ei]s?)\b/,
+    "red pepper flakes",
+  ],
+  [/\bchilli\b/g, "chili"],
+  [/\bchiles\b/g, "chilies"],
+  [
+    /\b(?:neutral|vegetable|canola|rapeseed|sunflower|grapeseed|safflower|neutral-flavou?red|flavou?rless) oil\b/,
+    "neutral oil",
+  ],
+  [/\b(?:nonstick|non-stick)(?: cooking)? spray\b/, "cooking spray"],
   [/\b(?:all[- ]purpose|plain|ap) flour\b/, "flour"],
+  [/\bself[- ]r(?:is|ais)ing flour\b/, "self-rising flour"],
+  [/\b(?:strong white|strong bread|strong) flour\b/, "bread flour"],
+  [/\b(?:wholemeal|whole[- ]wheat) flour\b/, "whole wheat flour"],
   [
     /\b(?:icing|powdered|confectioners'?|confectioner's) sugar\b/,
     "powdered sugar",
   ],
-  [/\b(?:white|granulated|caster|castor|superfine) sugar\b/, "sugar"],
+  [/\b(?:white|granulated|caster|castor|superfine|cane) sugar\b/, "sugar"],
+  [/\b(?:demerara|turbinado|raw) sugar\b/, "turbinado sugar"],
   [/\b(?:scallions?|green onions?|spring onions?)\b/, "scallions"],
+  [/\b(?:yellow|brown|cooking) onions?\b/, "onion"],
   [/\b(?:coriander leaf|coriander leaves|cilantro leaves)\b/, "cilantro"],
-  [/\bcorn ?flour\b/, "cornstarch"],
+  [/\bcorn ?(?:flour|starch)\b/, "cornstarch"],
   [/\b(?:bicarbonate of soda|bicarb soda|bicarb)\b/, "baking soda"],
-  [/\b(?:double|heavy whipping|whipping) cream\b/, "heavy cream"],
+  [/\b(?:double|heavy whipping|whipping|thickened) cream\b/, "heavy cream"],
+  [/\bhalf[- ]and[- ]half\b/, "half-and-half"],
+  [/\b(?:whole|2%|homogenized|full-cream) milk\b/, "milk"],
+  [/\byoghurt\b/, "yogurt"],
+  [/\bmayo\b/, "mayonnaise"],
   [/\baubergines?\b/, "eggplant"],
   [/\bcourgettes?\b/, "zucchini"],
-  [/\b(?:sea|table) salt\b/, "salt"],
-  [/\bvanilla(?! bean| pod)(?: extract| essence)?\b/, "vanilla extract"],
+  [/\brocket\b/, "arugula"],
+  [
+    /\bwhole (?=(?:black |white |pink )?peppercorns?\b|cloves\b|allspice\b|cumin seeds?\b|coriander seeds?\b|cardamom pods?\b|nutmeg\b)/,
+    "",
+  ],
+  [/\b(?:king|tiger|jumbo|colossal) (?=prawns?\b|shrimps?\b)/, ""],
+  [/\bprawns?\b/, "shrimp"],
+  [/\b(?:garbanzo beans?|chick peas?)\b/, "chickpeas"],
+  [/\b(?:capsicums?|sweet peppers?)\b/, "bell pepper"],
+  [/\b(?:minced|mince) (beef|pork|lamb|turkey|chicken|veal)\b/, "ground $1"],
+  [/\b(beef|pork|lamb|turkey|chicken|veal) mince\b/, "ground $1"],
+  [
+    /\b(chicken|beef|vegetable|veggie|turkey|bone) (?:stock|broth)\b/,
+    "$1 broth",
+  ],
+  [/\bveggie broth\b/, "vegetable broth"],
+  [/\b(?:soya sauce|shoyu)\b/, "soy sauce"],
+  [/\bworcestershire(?: sauce)?\b/, "worcestershire sauce"],
+  [/\bdijon(?: mustard)?\b/, "dijon mustard"],
+  [/\bpanko(?: bread ?crumbs)?\b/, "panko"],
+  [/\bbread ?crumbs\b/, "breadcrumbs"],
+  [
+    /\b(?:old[- ]fashioned rolled|old[- ]fashioned|rolled) oats\b/,
+    "rolled oats",
+  ],
+  [/\bcocoa(?: powder)?\b/, "cocoa powder"],
+  [
+    /\b(?:maldon(?: sea)? salt|flaky salt|salt flakes|sea salt flakes)\b/,
+    "flaky salt",
+  ],
+  [/\b(?:sea|table|fine|cooking) salt\b/, "salt"],
+  [
+    /\bjuice (?:of )?(?:an? |one |half an? )?(lemon|lime|orange)s?\b/,
+    "$1 juice",
+  ],
+  [/\bzest (?:of )?(?:an? |one |half an? )?(lemon|lime|orange)s?\b/, "$1 zest"],
+  [/\bvanilla(?! bean| pod| paste)(?: extract| essence)?\b/, "vanilla extract"],
   [/\b(?:garlic cloves?|cloves? garlic)\b/, "garlic"],
-  [/\bchocolate (?:chips|chunks|morsels|pieces)\b/, "chocolate"],
+  [/\bchocolate (?:chips|chunks|morsels|pieces|callets|wafers)\b/, "chocolate"],
+  [/\bjalapeno peppers?\b/, "jalapeno"],
+  [/^(?:ground )?pepper$/, "black pepper"],
 ];
+
+// Nouns a variety name leans on: "russet or Yukon Gold potatoes"
+const VARIETY_NOUNS = new Set([
+  "potato",
+  "onion",
+  "apple",
+  "pear",
+  "tomato",
+  "pepper",
+  "mushroom",
+  "rice",
+  "bean",
+  "lentil",
+  "squash",
+  "lettuce",
+  "cheese",
+  "vinegar",
+  "wine",
+  "noodle",
+  "pasta",
+  "flour",
+  "chile",
+  "chili",
+]);
 
 const SINGULAR_EXCEPTIONS = new Set([
   "asparagus",
@@ -125,12 +313,29 @@ function withSingularEnd(words: string[]): string {
   return [...words.slice(0, -1), singular(last)].join(" ");
 }
 
+// The first part of the name that says what the ingredient is: in
+// "boneless, skinless chicken thighs" that's the last part, not the first
+function namingSegment(text: string): string {
+  const segments = text.split(/[,;:]/);
+  return (
+    segments.find((segment) =>
+      phraseWords(segment).some((word) => !DESCRIPTORS.has(word)),
+    ) ?? segments[0]
+  );
+}
+
 function mainPhrase(name: string): string {
-  return name
+  const cleaned = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/\([^)]*\)/g, " ")
-    .replace(/[“”"]/g, "")
-    .split(/[,;:]/)[0]
+    .replace(/[“”"]/g, "");
+  return namingSegment(cleaned)
+    .replace(/\b(?:morton[’']?s|diamond crystal)\b/g, " ")
+    .split(
+      /\s(?:such as|like|e\.g\.|eg|with|for|to taste|divided|plus more|plus extra|or more|at room temperature)(?:\s|$)/,
+    )[0]
     .replace(/\broom temperature\b/g, "room-temperature")
     .replace(/\bgood quality\b/g, "good-quality")
     .replace(/\bextra virgin\b/g, "extra-virgin")
@@ -145,22 +350,40 @@ function phraseWords(phrase: string): string[] {
     .filter((word) => word.length > 0 && !/^\d/.test(word));
 }
 
+// "cilantro or parsley" is cilantro; "russet or Yukon Gold potatoes" is
+// russet potatoes; "salt and pepper" is salt
 function firstChoice(words: string[]): string[] {
-  const split = words.indexOf("or");
+  const split = words.findIndex((word) => word === "or" || word === "and");
   if (split === -1) return words;
   const before = words.slice(0, split);
-  return before.length > 0 ? before : words.slice(split + 1);
+  const after = words.slice(split + 1);
+  if (before.length === 0) return firstChoice(after);
+  if (
+    before.length === 1 &&
+    after.length > 1 &&
+    VARIETY_NOUNS.has(singular(after[after.length - 1]))
+  ) {
+    return [before[0], after[after.length - 1]];
+  }
+  return before;
 }
 
-function looseWords(phrase: string): string[] {
-  const kept = firstChoice(
-    phraseWords(phrase).filter((word) => !DESCRIPTORS.has(word)),
-  );
+function withSynonyms(words: string[]): string[] {
   const joined = SYNONYMS.reduce(
     (text, [pattern, replacement]) => text.replace(pattern, replacement),
-    kept.join(" "),
+    words.join(" "),
   );
   return joined.split(/\s+/).filter(Boolean);
+}
+
+// Synonyms run before descriptors go, so "crushed red pepper" and "freshly
+// ground black pepper" are read whole, and again after, so "packed light
+// brown sugar" can still reach "brown sugar".
+function looseWords(phrase: string): string[] {
+  const kept = firstChoice(
+    withSynonyms(phraseWords(phrase)).filter((word) => !DESCRIPTORS.has(word)),
+  );
+  return withSynonyms(kept);
 }
 
 function capitalise(text: string): string {

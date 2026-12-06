@@ -110,3 +110,12 @@ export const menuPdfQuerySchema = z.object({
   paper: z.enum(PaperSize).default(PaperSize.LETTER),
   download: z.stringbool().default(false),
 });
+
+const shoppingKey = z.string().trim().min(1).max(200);
+
+export const shoppingListEditsSchema = z.object({
+  merges: z
+    .record(shoppingKey, shoppingKey)
+    .refine((merges) => Object.keys(merges).length <= 500),
+  removed: z.array(shoppingKey).max(500),
+});

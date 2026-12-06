@@ -82,7 +82,7 @@ const UNIT_FORMS: [string, string][] = [
   ["tub", "tubs"],
 ];
 
-function matchUnitToAmount(amount: string, unit: string): string {
+export function matchUnitToAmount(amount: string, unit: string): string {
   const quantity = parseRange(amount)?.high ?? parseQuantity(amount);
   if (quantity === null) return unit;
   const lower = unit.toLowerCase();

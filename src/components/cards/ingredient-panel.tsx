@@ -34,9 +34,9 @@ export function IngredientPanel({
   return (
     <section
       aria-labelledby="ingredients-title"
-      className="rounded-tile bg-card p-5 sm:p-6"
+      className="rounded-tile bg-card p-5 sm:p-6 lg:flex lg:min-h-0 lg:flex-col"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3">
         <h2 id="ingredients-title" className="text-heading">
           Ingredients
         </h2>
@@ -49,32 +49,34 @@ export function IngredientPanel({
         )}
       </div>
 
-      {scale.isScaled && (
-        <p
-          role="note"
-          className="mb-4 rounded-control bg-background px-4 py-3 text-meta"
-        >
-          <span className="font-extrabold">
-            Scaled from {scale.original} to {scale.servings} servings.
-          </span>{" "}
-          Amounts are simply multiplied, so check seasoning, pan size and
-          cooking times. Amounts in the method aren't scaled.
-        </p>
-      )}
+      <div className="lg:-mx-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:px-1 lg:py-1">
+        {scale.isScaled && (
+          <p
+            role="note"
+            className="mb-4 rounded-control bg-background px-4 py-3 text-meta"
+          >
+            <span className="font-extrabold">
+              Scaled from {scale.original} to {scale.servings} servings.
+            </span>{" "}
+            Amounts are simply multiplied, so check seasoning, pan size and
+            cooking times. Amounts in the method aren't scaled.
+          </p>
+        )}
 
-      {ingredients.length === 0 ? (
-        <p className="text-muted-foreground">No ingredients listed yet.</p>
-      ) : (
-        <IngredientList
-          ingredients={ingredients}
-          factor={scale.factor}
-          system={system}
-          ticked={ticked}
-          onToggle={toggle}
-        />
-      )}
+        {ingredients.length === 0 ? (
+          <p className="text-muted-foreground">No ingredients listed yet.</p>
+        ) : (
+          <IngredientList
+            ingredients={ingredients}
+            factor={scale.factor}
+            system={system}
+            ticked={ticked}
+            onToggle={toggle}
+          />
+        )}
+      </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t-2 border-background pt-4">
+      <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t-2 border-background pt-4">
         <SegmentedControl
           label="Units"
           options={UNIT_OPTIONS}

@@ -4,6 +4,7 @@ import { createOperationLogger, logError } from "@/lib/logging/logger";
 import { loadMenuDetail } from "@/lib/menus/menu-detail";
 import { renderMenuPdf } from "@/lib/pdf/render-menu-pdf";
 import { menuPdfFilename } from "@/lib/utils/menu-pdf-url";
+import { measurementSystemFor } from "@/lib/utils/user-preferences";
 import { menuPdfQuerySchema } from "@/lib/validations/menu-schemas";
 
 const logger = createOperationLogger("menu-pdf");
@@ -42,15 +43,19 @@ export async function GET(
       paper,
       download,
     } = query.data;
-    const pdf = await renderMenuPdf(menu, {
-      kind,
-      theme,
-      subtitle,
-      showDescriptions: descriptions,
-      showTimes: times,
-      pagePerCourse: perCourse,
-      paper,
-    });
+    const pdf = await renderMenuPdf(
+      menu,
+      {
+        kind,
+        theme,
+        subtitle,
+        showDescriptions: descriptions,
+        showTimes: times,
+        pagePerCourse: perCourse,
+        paper,
+      },
+      measurementSystemFor(session.user.preferredWeightUnit ?? null),
+    );
 
     const disposition = download ? "attachment" : "inline";
     return new NextResponse(pdf as BodyInit, {

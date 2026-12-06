@@ -345,6 +345,7 @@ export enum MenuPrintTheme {
 export enum MenuPdfKind {
   MENU = "menu",
   PREP = "prep",
+  SHOPPING = "shopping",
 }
 
 export enum PdfFontStyle {

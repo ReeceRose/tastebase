@@ -3,6 +3,7 @@ import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { users } from "@/db/schema.base";
 import { recipes } from "@/db/schema.recipes";
 import { MenuCourseKind, MenuPrintTheme } from "@/lib/types";
+import type { ShoppingListEdits } from "@/lib/types/shopping-list-types";
 
 // A dated occasion (Christmas dinner, Thanksgiving) with dishes by course
 export const menus = sqliteTable(
@@ -28,6 +29,10 @@ export const menus = sqliteTable(
       .default(MenuPrintTheme.FINE_DINING)
       .notNull(),
     printSubtitle: text("print_subtitle"),
+    // Rows the owner combined or took off the shopping list
+    shoppingEdits: text("shopping_edits", {
+      mode: "json",
+    }).$type<ShoppingListEdits>(),
     createdAt: integer("created_at", { mode: "timestamp" })
       .default(sql`(unixepoch())`)
       .notNull(),

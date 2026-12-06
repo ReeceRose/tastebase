@@ -260,6 +260,13 @@
       "when": 1796518721570,
       "tag": "0036_recipe_video_embeds",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1796521271587,
+      "tag": "0037_menu_shopping_edits",
+      "breakpoints": true
     }
   ]
 }
