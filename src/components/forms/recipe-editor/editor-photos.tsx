@@ -21,12 +21,17 @@ import {
   reorderRecipeImages,
 } from "@/lib/server-actions/recipe-image-actions";
 import { EditorSection } from "@/lib/types";
-import type { ImportedVideo, PhotoSuggestion } from "@/lib/types/import-types";
+import type {
+  ImportedVideo,
+  ImportedVideoEmbed,
+  PhotoSuggestion,
+} from "@/lib/types/import-types";
 import type {
   EditorPhotoTag,
   EditorStepOption,
   PendingImage,
   PendingVideo,
+  PendingVideoEmbed,
   RecipeEditorValues,
   RecipeImage,
   RecipeVideo,
@@ -48,6 +53,9 @@ interface EditorPhotosProps {
   pendingVideos: PendingVideo[];
   onPendingVideosChange: Dispatch<SetStateAction<PendingVideo[]>>;
   videoSuggestions: ImportedVideo[];
+  pendingEmbeds: PendingVideoEmbed[];
+  onPendingEmbedsChange: Dispatch<SetStateAction<PendingVideoEmbed[]>>;
+  embedSuggestions: ImportedVideoEmbed[];
 }
 
 interface UploadedFile {
@@ -89,6 +97,9 @@ export function EditorPhotos({
   pendingVideos,
   onPendingVideosChange,
   videoSuggestions,
+  pendingEmbeds,
+  onPendingEmbedsChange,
+  embedSuggestions,
 }: EditorPhotosProps) {
   const [isWorking, startWork] = useTransition();
   const [dragFrom, setDragFrom] = useState<number | null>(null);
@@ -273,6 +284,9 @@ export function EditorPhotos({
         pending={pendingVideos}
         onPendingChange={onPendingVideosChange}
         suggestions={videoSuggestions}
+        pendingEmbeds={pendingEmbeds}
+        onPendingEmbedsChange={onPendingEmbedsChange}
+        embedSuggestions={embedSuggestions}
         steps={steps}
         tagsFor={tagsFor}
         onTagsChange={setTags}

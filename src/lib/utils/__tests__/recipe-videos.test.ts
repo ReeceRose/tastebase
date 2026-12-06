@@ -14,6 +14,10 @@ function video(id: string, stepNumbers: number[]): RecipeVideo {
     originalName: null,
     mimeType: "video/mp4",
     fileSize: 1,
+    embedUrl: null,
+    thumbnailUrl: null,
+    embedCheckedAt: null,
+    embedGoneAt: null,
     durationSeconds: null,
     title: null,
     stepNumbers,
@@ -31,6 +35,19 @@ describe("recipe videos", () => {
 
   it("treats untagged videos as covering the whole recipe", () => {
     expect(recipeWideVideos(videos).map((item) => item.id)).toEqual(["c"]);
+  });
+
+  it("leaves out embedded videos the site says are gone", () => {
+    const embed = (id: string, goneAt: Date | null): RecipeVideo => ({
+      ...video(id, [3]),
+      filename: null,
+      mimeType: null,
+      fileSize: null,
+      embedUrl: `https://vimeo.com/${id}`,
+      embedGoneAt: goneAt,
+    });
+    const steps = [embed("1", null), embed("2", new Date(0))];
+    expect(videosForStep(steps, 3).map((item) => item.id)).toEqual(["1"]);
   });
 
   it("formats durations like a player does", () => {

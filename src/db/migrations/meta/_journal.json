@@ -253,6 +253,13 @@
       "when": 1795926765750,
       "tag": "0035_menus",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1796518721570,
+      "tag": "0036_recipe_video_embeds",
+      "breakpoints": true
     }
   ]
 }

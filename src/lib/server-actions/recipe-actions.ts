@@ -653,6 +653,7 @@ export async function deleteRecipe(recipeId: string) {
     if (videosToDelete.length > 0) {
       const { deleteRecipeVideo } = await import("@/lib/file-storage/videos");
       for (const video of videosToDelete) {
+        if (!video.filename) continue;
         await deleteRecipeVideo(video.filename);
       }
     }

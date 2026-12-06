@@ -21,7 +21,7 @@ import {
 import { toast } from "sonner";
 import { IngredientList } from "@/components/recipes/ingredient-list";
 import { PhotoStrip } from "@/components/recipes/photo-strip";
-import { RecipeVideoPlayer } from "@/components/recipes/recipe-video-player";
+import { RecipeVideoItem } from "@/components/recipes/recipe-video-item";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -309,8 +309,8 @@ export function CookMode({
               >
                 {stepVideos.map((video) => (
                   <li key={video.id}>
-                    <RecipeVideoPlayer
-                      src={`/api/recipes/videos/${video.filename}`}
+                    <RecipeVideoItem
+                      video={video}
                       title={`Step ${index + 1} video`}
                       clip
                     />

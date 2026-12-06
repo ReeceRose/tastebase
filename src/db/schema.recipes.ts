@@ -209,10 +209,17 @@ export const recipeVideos = sqliteTable(
     recipeId: text("recipe_id")
       .notNull()
       .references(() => recipes.id, { onDelete: "cascade" }),
-    filename: text("filename").notNull(),
+    // A saved file, or a YouTube or Vimeo player by its watch address.
+    filename: text("filename"),
     originalName: text("original_name"),
-    mimeType: text("mime_type").notNull(),
-    fileSize: integer("file_size").notNull(),
+    mimeType: text("mime_type"),
+    fileSize: integer("file_size"),
+    embedUrl: text("embed_url"),
+    thumbnailUrl: text("thumbnail_url"),
+    // When the video site last answered, and since when it says the video
+    // is gone. Gone videos stay so the owner can see what was lost.
+    embedCheckedAt: integer("embed_checked_at", { mode: "timestamp" }),
+    embedGoneAt: integer("embed_gone_at", { mode: "timestamp" }),
     durationSeconds: integer("duration_seconds"),
     title: text("title"),
     stepNumbers: text("step_numbers", { mode: "json" })

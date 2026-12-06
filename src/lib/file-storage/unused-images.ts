@@ -81,7 +81,7 @@ export async function deleteUnusedRecipeVideos(): Promise<number> {
   ]);
   const unused = findUnusedImages(
     files,
-    new Set(rows.map((row) => row.filename)),
+    new Set(rows.flatMap((row) => (row.filename ? [row.filename] : []))),
     Date.now(),
   );
   for (const filename of unused) {

@@ -2,9 +2,11 @@ import type {
   ImportedStepPhoto,
   ImportedTip,
   ImportedVideo,
+  ImportedVideoEmbed,
   JsonLdStepImage,
   JsonLdTip,
   JsonLdVideo,
+  PageVideoEmbed,
   ParsedInstruction,
 } from "@/lib/types/import-types";
 
@@ -66,6 +68,29 @@ export function matchVideos(
       durationSeconds: video.durationSeconds,
       stepNumber: index >= 0 ? index + 1 : null,
     };
+  });
+}
+
+// Players in the page only count when they sit beside a step, since pages
+// embed plenty of videos that aren't about the recipe. The video site fills
+// in the title, length and thumbnail later.
+export function matchVideoEmbeds(
+  embeds: PageVideoEmbed[],
+  instructions: ParsedInstruction[],
+): ImportedVideoEmbed[] {
+  const steps = instructions.map((step) => comparable(step.instruction));
+  return embeds.flatMap((embed) => {
+    const index = findStep(comparable(embed.text), steps);
+    if (index < 0) return [];
+    return [
+      {
+        url: embed.url,
+        title: null,
+        durationSeconds: null,
+        thumbnailUrl: null,
+        stepNumber: index + 1,
+      },
+    ];
   });
 }
 

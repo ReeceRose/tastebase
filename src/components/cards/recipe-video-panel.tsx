@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { RecipeVideoPlayer } from "@/components/recipes/recipe-video-player";
+import { RecipeVideoItem } from "@/components/recipes/recipe-video-item";
 import { Panel } from "@/components/ui/panel";
 import type { RecipeVideo } from "@/lib/types/recipe-types";
 import { hostnameOf } from "@/lib/utils/hostname";
@@ -23,9 +23,9 @@ export function RecipeVideoPanel({
   return (
     <Panel title={videos.length > 1 ? "Videos" : "Video"} className="space-y-4">
       {videos.map((video) => (
-        <RecipeVideoPlayer
+        <RecipeVideoItem
           key={video.id}
-          src={`/api/recipes/videos/${video.filename}`}
+          video={video}
           title={video.title ?? `Video: ${title}`}
           clip={false}
         />

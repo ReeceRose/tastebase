@@ -345,6 +345,21 @@ export const attachRecipeVideosSchema = z.object({
     .min(1),
 });
 
+export const attachRecipeVideoEmbedsSchema = z.object({
+  recipeId: z.string().min(1, "Recipe ID is required"),
+  embeds: z
+    .array(
+      z.object({
+        url: z.string().url().max(500),
+        title: z.string().max(200).nullable(),
+        durationSeconds: z.number().int().min(0).nullable(),
+        thumbnailUrl: z.string().url().max(1000).nullable(),
+        stepNumbers: z.array(z.number().int().min(1)),
+      }),
+    )
+    .min(1),
+});
+
 export const updateRecipeImageSchema = z.object({
   id: z.string().min(1, "Image ID is required"),
   altText: z
@@ -365,3 +380,6 @@ export type UploadRecipeImageInput = z.infer<typeof uploadRecipeImageSchema>;
 export type UpdateRecipeImageInput = z.infer<typeof updateRecipeImageSchema>;
 export type AttachRecipeImagesInput = z.infer<typeof attachRecipeImagesSchema>;
 export type AttachRecipeVideosInput = z.infer<typeof attachRecipeVideosSchema>;
+export type AttachRecipeVideoEmbedsInput = z.infer<
+  typeof attachRecipeVideoEmbedsSchema
+>;

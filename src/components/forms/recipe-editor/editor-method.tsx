@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ClipboardPaste, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ClipboardPaste,
+  Play,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import Image from "next/image";
 import { useId, useState } from "react";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
@@ -8,7 +15,12 @@ import { EditorSectionCard } from "@/components/forms/recipe-editor/editor-field
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ButtonVariant, EditorSection, PhotoRole } from "@/lib/types";
+import {
+  ButtonVariant,
+  EditorMediaKind,
+  EditorSection,
+  PhotoRole,
+} from "@/lib/types";
 import type {
   EditorPhotoRef,
   RecipeEditorValues,
@@ -163,7 +175,7 @@ export function EditorMethod({ sectionError, photos }: EditorMethodProps) {
                         key={photo.photo}
                         className="relative size-14 overflow-hidden rounded-control bg-muted"
                       >
-                        {photo.isVideo ? (
+                        {photo.kind === EditorMediaKind.VIDEO ? (
                           <video
                             src={`${photo.src}#t=0.1`}
                             muted
@@ -171,6 +183,11 @@ export function EditorMethod({ sectionError, photos }: EditorMethodProps) {
                             preload="metadata"
                             className="size-full object-cover"
                           />
+                        ) : photo.kind === EditorMediaKind.EMBED &&
+                          !photo.src ? (
+                          <span className="grid size-full place-items-center text-muted-foreground">
+                            <Play className="size-4" />
+                          </span>
                         ) : (
                           <Image
                             src={photo.src}

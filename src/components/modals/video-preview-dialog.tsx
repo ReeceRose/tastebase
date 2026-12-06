@@ -1,5 +1,6 @@
 "use client";
 
+import { EmbeddedVideoFrame } from "@/components/recipes/embedded-video";
 import { FullVideo } from "@/components/recipes/full-video";
 import {
   Dialog,
@@ -9,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { videoEmbedUrl } from "@/lib/utils/video-embed";
 
 export interface VideoPreview {
   src: string;
@@ -39,7 +41,16 @@ export function VideoPreviewDialog({
             {preview?.description ?? "Preview of the video"}
           </DialogDescription>
         </DialogHeader>
-        {preview && (
+        {preview && videoEmbedUrl(preview.src) && (
+          <EmbeddedVideoFrame
+            key={preview.src}
+            url={preview.src}
+            title={preview.title}
+            autoPlay
+            className="max-h-[75dvh]"
+          />
+        )}
+        {preview && !videoEmbedUrl(preview.src) && (
           <FullVideo
             key={preview.src}
             src={preview.src}

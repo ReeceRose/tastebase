@@ -22,13 +22,26 @@ import {
   updateRecipe,
 } from "@/lib/server-actions/recipe-actions";
 import { attachImagesToRecipe } from "@/lib/server-actions/recipe-image-actions";
-import { attachVideosToRecipe } from "@/lib/server-actions/recipe-video-actions";
-import { ButtonVariant, EditorSection, RecipeEditorMode } from "@/lib/types";
-import type { ImportedVideo, PhotoSuggestion } from "@/lib/types/import-types";
+import {
+  attachVideoEmbedsToRecipe,
+  attachVideosToRecipe,
+} from "@/lib/server-actions/recipe-video-actions";
+import {
+  ButtonVariant,
+  EditorMediaKind,
+  EditorSection,
+  RecipeEditorMode,
+} from "@/lib/types";
+import type {
+  ImportedVideo,
+  ImportedVideoEmbed,
+  PhotoSuggestion,
+} from "@/lib/types/import-types";
 import type {
   EditorPhotoRef,
   PendingImage,
   PendingVideo,
+  PendingVideoEmbed,
   RecipeEditorValues,
   RecipeImage,
   RecipeVideo,
@@ -40,6 +53,7 @@ import {
   cleanEditorValues,
   mimeTypeFor,
 } from "@/lib/utils/recipe-editor-values";
+import { recipeVideoFileSrc } from "@/lib/utils/recipe-videos";
 import { swatchFor } from "@/lib/utils/swatches";
 import { formatRelativeDay } from "@/lib/utils/time-formatting";
 import { createRecipeSchema } from "@/lib/validations/recipe-schemas";
@@ -53,6 +67,7 @@ interface RecipeEditorProps {
   initialPhotos?: PendingImage[];
   photoSuggestions?: PhotoSuggestion[];
   videoSuggestions?: ImportedVideo[];
+  embedSuggestions?: ImportedVideoEmbed[];
   onStartOver?: () => void;
   openRefresh?: boolean;
 }
@@ -87,6 +102,7 @@ export function RecipeEditor({
   initialPhotos = [],
   photoSuggestions = [],
   videoSuggestions = [],
+  embedSuggestions = [],
   onStartOver,
   openRefresh = false,
 }: RecipeEditorProps) {
@@ -97,6 +113,7 @@ export function RecipeEditor({
   const [pending, setPending] = useState<PendingImage[]>(initialPhotos);
   const [videos, setVideos] = useState<RecipeVideo[]>(recipe?.videos ?? []);
   const [pendingVideos, setPendingVideos] = useState<PendingVideo[]>([]);
+  const [pendingEmbeds, setPendingEmbeds] = useState<PendingVideoEmbed[]>([]);
   const [sectionErrors, setSectionErrors] = useState<
     Partial<Record<EditorSection, string>>
   >({});
@@ -202,21 +219,34 @@ export function RecipeEditor({
     recipeId: string,
     photoTags: SavedPhotoTag[],
   ) => {
-    if (pendingVideos.length === 0) return true;
-    const stepsFor = (filename: string) =>
-      photoTags.find((tag) => tag.photo === filename)?.stepNumbers ?? [];
-    const result = await attachVideosToRecipe({
-      recipeId,
-      videos: pendingVideos.map((video) => ({
-        filename: video.filename,
-        originalName: video.originalName,
-        fileSize: video.fileSize,
-        durationSeconds: video.durationSeconds,
-        title: video.title,
-        stepNumbers: stepsFor(video.filename),
-      })),
-    }).catch(() => ({ success: false }));
-    return result.success;
+    if (pendingVideos.length === 0 && pendingEmbeds.length === 0) return true;
+    const stepsFor = (key: string) =>
+      photoTags.find((tag) => tag.photo === key)?.stepNumbers ?? [];
+    const [files, embeds] = await Promise.all([
+      pendingVideos.length === 0
+        ? { success: true }
+        : attachVideosToRecipe({
+            recipeId,
+            videos: pendingVideos.map((video) => ({
+              filename: video.filename,
+              originalName: video.originalName,
+              fileSize: video.fileSize,
+              durationSeconds: video.durationSeconds,
+              title: video.title,
+              stepNumbers: stepsFor(video.filename),
+            })),
+          }).catch(() => ({ success: false })),
+      pendingEmbeds.length === 0
+        ? { success: true }
+        : attachVideoEmbedsToRecipe({
+            recipeId,
+            embeds: pendingEmbeds.map((embed) => ({
+              ...embed,
+              stepNumbers: stepsFor(embed.url),
+            })),
+          }).catch(() => ({ success: false })),
+    ]);
+    return files.success && embeds.success;
   };
 
   const save = () => {
@@ -296,24 +326,37 @@ export function RecipeEditor({
         ...images.map((image) => ({
           photo: image.id,
           src: `/api/recipes/images/${image.filename}`,
-          isVideo: false,
+          kind: EditorMediaKind.PHOTO,
         })),
-        ...videos.map((video) => ({
-          photo: video.id,
-          src: `/api/recipes/videos/${video.filename}`,
-          isVideo: true,
-        })),
+        ...videos.map((video) =>
+          video.filename
+            ? {
+                photo: video.id,
+                src: recipeVideoFileSrc(video.filename),
+                kind: EditorMediaKind.VIDEO,
+              }
+            : {
+                photo: video.id,
+                src: video.thumbnailUrl ?? "",
+                kind: EditorMediaKind.EMBED,
+              },
+        ),
       ]
     : [
         ...pending.map((image) => ({
           photo: image.filename,
           src: image.url,
-          isVideo: false,
+          kind: EditorMediaKind.PHOTO,
         })),
         ...pendingVideos.map((video) => ({
           photo: video.filename,
           src: video.url,
-          isVideo: true,
+          kind: EditorMediaKind.VIDEO,
+        })),
+        ...pendingEmbeds.map((embed) => ({
+          photo: embed.url,
+          src: embed.thumbnailUrl ?? "",
+          kind: EditorMediaKind.EMBED,
         })),
       ];
 
@@ -448,6 +491,9 @@ export function RecipeEditor({
               pendingVideos={pendingVideos}
               onPendingVideosChange={setPendingVideos}
               videoSuggestions={videoSuggestions}
+              pendingEmbeds={pendingEmbeds}
+              onPendingEmbedsChange={setPendingEmbeds}
+              embedSuggestions={embedSuggestions}
             />
             <EditorNutrition />
             <EditorDetails automaticSwatch={automaticSwatch} />

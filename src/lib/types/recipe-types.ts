@@ -9,6 +9,7 @@ import type {
 } from "@/db/schema.recipes";
 import type {
   ActivityKind,
+  EditorMediaKind,
   HouseholdMember,
   LibraryScope,
   LibrarySort,
@@ -20,6 +21,7 @@ import type {
   SortOrder,
   ViewMode,
 } from "@/lib/types";
+import type { ImportedVideoEmbed } from "@/lib/types/import-types";
 import type { RecipeNutrition } from "@/lib/types/nutrition-types";
 
 export type Recipe = typeof recipes.$inferSelect;
@@ -323,11 +325,12 @@ export interface EditorStepOption {
   text: string;
 }
 
-// A photo in the editor, saved or waiting to be attached.
+// A photo or video in the editor, saved or waiting to be attached. For an
+// embedded player, src is its thumbnail, or empty when it has none.
 export interface EditorPhotoRef {
   photo: string;
   src: string;
-  isVideo: boolean;
+  kind: EditorMediaKind;
 }
 
 // A photo tag ready to save, with the steps it points at as step numbers.
@@ -355,6 +358,10 @@ export interface PendingVideo {
   title: string | null;
   url: string;
 }
+
+// A YouTube or Vimeo player picked from an import, keyed by its address.
+// Its steps come from the editor's photo tags like any other video.
+export type PendingVideoEmbed = Omit<ImportedVideoEmbed, "stepNumber">;
 
 export interface RecipeDraftSnapshot {
   values: RecipeEditorValues;

@@ -265,6 +265,20 @@ export enum PhotoRole {
   FINISHED = "finished",
 }
 
+// What a video site said about an embedded video. UNKNOWN means it couldn't
+// be asked, so nothing changes.
+export enum VideoEmbedStatus {
+  AVAILABLE = "available",
+  GONE = "gone",
+  UNKNOWN = "unknown",
+}
+
+export enum EditorMediaKind {
+  PHOTO = "photo",
+  VIDEO = "video",
+  EMBED = "embed",
+}
+
 export enum JournalEntryKind {
   COOKED = "cooked",
   NOTE = "note",

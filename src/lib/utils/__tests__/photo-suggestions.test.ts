@@ -39,6 +39,7 @@ function result(
     photoUrls,
     stepPhotos,
     videos: [],
+    videoEmbeds: [],
     tips: [],
     videoLink: null,
     warnings: [],

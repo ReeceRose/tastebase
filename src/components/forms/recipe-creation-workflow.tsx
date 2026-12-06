@@ -224,6 +224,7 @@ export function RecipeCreationWorkflow({
         initialPhotos={initialPhotos}
         photoSuggestions={photoSuggestions}
         videoSuggestions={result?.videos ?? []}
+        embedSuggestions={result?.videoEmbeds ?? []}
         onStartOver={startOver}
       />
     </div>

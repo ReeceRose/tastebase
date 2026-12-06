@@ -15,9 +15,11 @@ import {
 import { extractMicrodataRecipe } from "@/lib/import/microdata-parser";
 import { extractTextFromImage } from "@/lib/import/ocr";
 import { findPagePhotos } from "@/lib/import/page-photos";
+import { findPageVideoEmbeds } from "@/lib/import/page-video-embeds";
 import {
   matchStepPhotos,
   matchTips,
+  matchVideoEmbeds,
   matchVideos,
 } from "@/lib/import/step-photos";
 import { parseRecipeText } from "@/lib/import/text-recipe-parser";
@@ -105,6 +107,7 @@ function importFromParsedText(
     photoUrls: options.photoUrls,
     stepPhotos: [],
     videos: [],
+    videoEmbeds: [],
     tips: [],
     videoLink: null,
     warnings: warningsFor(confidence, parsed.recipe),
@@ -135,10 +138,21 @@ export function importRecipeFromPage(page: FetchedPage): RecipeImportResult {
     const url = absoluteHttpUrl(video.url, page.url);
     return url ? [{ ...video, url }] : [];
   });
+  const matchedVideos = matchVideos(videos, result.recipe.instructions);
+  // A step with a video file to save doesn't need a player as well; it's
+  // usually the same video.
+  const stepsWithFiles = new Set(
+    matchedVideos.map((video) => video.stepNumber),
+  );
+  const videoEmbeds = matchVideoEmbeds(
+    findPageVideoEmbeds(page.html, page.url),
+    result.recipe.instructions,
+  ).filter((embed) => !stepsWithFiles.has(embed.stepNumber));
   return {
     ...result,
     stepPhotos: matchStepPhotos(stepImages, result.recipe.instructions),
-    videos: matchVideos(videos, result.recipe.instructions),
+    videos: matchedVideos,
+    videoEmbeds,
     tips: matchTips(jsonLd?.tips ?? [], result.recipe.instructions),
     videoLink: jsonLd?.videoLink ?? null,
   };
@@ -172,6 +186,7 @@ function importPage(
     photoUrls,
     stepPhotos: [],
     videos: [],
+    videoEmbeds: [],
     tips: [],
     videoLink: null,
   };
@@ -284,6 +299,7 @@ export async function importRecipeFromImage(
       photoUrls: [],
       stepPhotos: [],
       videos: [],
+      videoEmbeds: [],
       tips: [],
       videoLink: null,
       warnings: [

@@ -1,6 +1,5 @@
 "use client";
 
-import { Play, Trash2 } from "lucide-react";
 import {
   type Dispatch,
   type SetStateAction,
@@ -10,7 +9,12 @@ import {
 import { useFormContext } from "react-hook-form";
 import { toast } from "sonner";
 import { EditorPhotoTagPicker } from "@/components/forms/recipe-editor/editor-photo-tag-picker";
+import { EditorVideoEmbedSuggestions } from "@/components/forms/recipe-editor/editor-video-embed-suggestions";
 import { EditorVideoSuggestions } from "@/components/forms/recipe-editor/editor-video-suggestions";
+import {
+  EditorVideoTile,
+  type EditorVideoTileData,
+} from "@/components/forms/recipe-editor/editor-video-tile";
 import { EditorVideoUpload } from "@/components/forms/recipe-editor/editor-video-upload";
 import {
   type VideoPreview,
@@ -21,17 +25,26 @@ import {
   deleteRecipeVideoAction,
 } from "@/lib/server-actions/recipe-video-actions";
 import { PhotoRole } from "@/lib/types";
-import type { ImportedVideo } from "@/lib/types/import-types";
+import type {
+  ImportedVideo,
+  ImportedVideoEmbed,
+} from "@/lib/types/import-types";
 import type {
   EditorPhotoTag,
   EditorStepOption,
   PendingVideo,
+  PendingVideoEmbed,
   RecipeEditorValues,
   RecipeVideo,
 } from "@/lib/types/recipe-types";
 import { cn } from "@/lib/utils";
 import { withPhotoTags } from "@/lib/utils/photo-tags";
-import { formatVideoDuration } from "@/lib/utils/recipe-videos";
+import {
+  formatVideoDuration,
+  isEmbedGone,
+  recipeVideoFileSrc,
+} from "@/lib/utils/recipe-videos";
+import { videoSiteName } from "@/lib/utils/video-embed";
 
 interface EditorVideosProps {
   recipeId: string | null;
@@ -40,21 +53,45 @@ interface EditorVideosProps {
   pending: PendingVideo[];
   onPendingChange: Dispatch<SetStateAction<PendingVideo[]>>;
   suggestions: ImportedVideo[];
+  pendingEmbeds: PendingVideoEmbed[];
+  onPendingEmbedsChange: Dispatch<SetStateAction<PendingVideoEmbed[]>>;
+  embedSuggestions: ImportedVideoEmbed[];
   steps: EditorStepOption[];
   tagsFor: (key: string) => EditorPhotoTag[];
   onTagsChange: (key: string, tags: EditorPhotoTag[]) => void;
 }
 
-interface VideoTile {
-  key: string;
-  src: string;
-  name: string;
-  duration: string | null;
-  remove: () => void;
+function savedTile(
+  video: RecipeVideo,
+  remove: () => void,
+): EditorVideoTileData {
+  const name = video.title ?? video.originalName ?? "Video";
+  const duration = formatVideoDuration(video.durationSeconds);
+  if (video.filename) {
+    return {
+      key: video.id,
+      src: recipeVideoFileSrc(video.filename),
+      thumbnail: null,
+      isEmbed: false,
+      badge: duration,
+      gone: false,
+      name,
+      remove,
+    };
+  }
+  const gone = isEmbedGone(video);
+  const site = videoSiteName(video.embedUrl) ?? "the video site";
+  return {
+    key: video.id,
+    src: video.embedUrl ?? "",
+    thumbnail: video.thumbnailUrl,
+    isEmbed: true,
+    badge: gone ? `Gone from ${site}` : duration,
+    gone,
+    name,
+    remove,
+  };
 }
-
-const tileButton =
-  "grid size-9 place-items-center rounded-full bg-white/90 text-ink-fixed outline-none hover:bg-white focus-visible:ring-[3px] focus-visible:ring-ring";
 
 export function EditorVideos({
   recipeId,
@@ -63,6 +100,9 @@ export function EditorVideos({
   pending,
   onPendingChange,
   suggestions,
+  pendingEmbeds,
+  onPendingEmbedsChange,
+  embedSuggestions,
   steps,
   tagsFor,
   onTagsChange,
@@ -82,23 +122,35 @@ export function EditorVideos({
       .map(([url]) => url),
   );
 
+  const addedEmbedUrls = new Set(pendingEmbeds.map((embed) => embed.url));
+
+  const tagImportedStep = (key: string, stepNumber: number | null) => {
+    const stepKey = stepNumber ? importedStepKeys[stepNumber - 1] : null;
+    if (!stepKey) return;
+    setValue(
+      "photoTags",
+      withPhotoTags(getValues("photoTags") ?? [], key, [
+        { photo: key, role: PhotoRole.STEP, stepKey },
+      ]),
+      { shouldDirty: true },
+    );
+  };
+
   const handleAdded = (suggestion: ImportedVideo, video: PendingVideo) => {
     setAddedByUrl((current) => ({
       ...current,
       [suggestion.url]: video.filename,
     }));
     onPendingChange((current) => [...current, video]);
-    const stepKey = suggestion.stepNumber
-      ? importedStepKeys[suggestion.stepNumber - 1]
-      : null;
-    if (!stepKey) return;
-    setValue(
-      "photoTags",
-      withPhotoTags(getValues("photoTags") ?? [], video.filename, [
-        { photo: video.filename, role: PhotoRole.STEP, stepKey },
-      ]),
-      { shouldDirty: true },
-    );
+    tagImportedStep(video.filename, suggestion.stepNumber);
+  };
+
+  const handleEmbedsAdded = (added: ImportedVideoEmbed[]) => {
+    onPendingEmbedsChange((current) => [
+      ...current,
+      ...added.map(({ stepNumber: _, ...embed }) => embed),
+    ]);
+    for (const embed of added) tagImportedStep(embed.url, embed.stepNumber);
   };
 
   const handleUploaded = async (video: PendingVideo) => {
@@ -136,24 +188,36 @@ export function EditorVideos({
       onVideosChange(videos.filter((video) => video.id !== videoId));
     });
 
-  const tiles: VideoTile[] = recipeId
-    ? videos.map((video) => ({
-        key: video.id,
-        src: `/api/recipes/videos/${video.filename}`,
-        name: video.title ?? video.originalName ?? "Video",
-        duration: formatVideoDuration(video.durationSeconds),
-        remove: () => removeSaved(video.id),
-      }))
-    : pending.map((video) => ({
-        key: video.filename,
-        src: video.url,
-        name: video.title ?? video.originalName,
-        duration: formatVideoDuration(video.durationSeconds),
-        remove: () =>
-          onPendingChange((current) =>
-            current.filter((item) => item.filename !== video.filename),
-          ),
-      }));
+  const tiles: EditorVideoTileData[] = recipeId
+    ? videos.map((video) => savedTile(video, () => removeSaved(video.id)))
+    : [
+        ...pending.map((video) => ({
+          key: video.filename,
+          src: video.url,
+          thumbnail: null,
+          isEmbed: false,
+          badge: formatVideoDuration(video.durationSeconds),
+          gone: false,
+          name: video.title ?? video.originalName,
+          remove: () =>
+            onPendingChange((current) =>
+              current.filter((item) => item.filename !== video.filename),
+            ),
+        })),
+        ...pendingEmbeds.map((embed) => ({
+          key: embed.url,
+          src: embed.url,
+          thumbnail: embed.thumbnailUrl,
+          isEmbed: true,
+          badge: formatVideoDuration(embed.durationSeconds),
+          gone: false,
+          name: embed.title ?? "Video",
+          remove: () =>
+            onPendingEmbedsChange((current) =>
+              current.filter((item) => item.url !== embed.url),
+            ),
+        })),
+      ];
 
   const showSuggestions = !recipeId && suggestions.length > 0;
 
@@ -176,45 +240,18 @@ export function EditorVideos({
           aria-busy={isWorking}
         >
           {tiles.map((tile, index) => (
-            <li key={tile.key} className="space-y-2">
-              <div className="relative aspect-video overflow-hidden rounded-control bg-muted">
-                <video
-                  src={`${tile.src}#t=0.1`}
-                  muted
-                  playsInline
-                  preload="metadata"
-                  className="size-full object-cover"
-                />
-                {tile.duration && (
-                  <span className="absolute top-2 left-2 rounded-full bg-white/90 px-2.5 py-0.5 text-caption text-ink-fixed tabular">
-                    {tile.duration}
-                  </span>
-                )}
-                <div className="absolute right-2 bottom-2 flex gap-1.5">
-                  <button
-                    type="button"
-                    className={tileButton}
-                    onClick={() =>
-                      setPreview({
-                        src: tile.src,
-                        title: tile.name,
-                        description: tile.duration,
-                      })
-                    }
-                    aria-label={`Watch video ${index + 1}`}
-                  >
-                    <Play className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    className={tileButton}
-                    onClick={tile.remove}
-                    aria-label={`Delete video ${index + 1}`}
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                </div>
-              </div>
+            <EditorVideoTile
+              key={tile.key}
+              tile={tile}
+              number={index + 1}
+              onWatch={() =>
+                setPreview({
+                  src: tile.src,
+                  title: tile.name,
+                  description: tile.badge,
+                })
+              }
+            >
               <EditorPhotoTagPicker
                 photo={tile.key}
                 tags={tagsFor(tile.key)}
@@ -223,7 +260,7 @@ export function EditorVideos({
                 onChange={(tags) => onTagsChange(tile.key, tags)}
                 forVideo
               />
-            </li>
+            </EditorVideoTile>
           ))}
         </ul>
       )}
@@ -233,6 +270,14 @@ export function EditorVideos({
           suggestions={suggestions}
           addedUrls={addedUrls}
           onAdded={handleAdded}
+          onPreview={setPreview}
+        />
+      )}
+      {!recipeId && (
+        <EditorVideoEmbedSuggestions
+          suggestions={embedSuggestions}
+          addedUrls={addedEmbedUrls}
+          onAdd={handleEmbedsAdded}
           onPreview={setPreview}
         />
       )}

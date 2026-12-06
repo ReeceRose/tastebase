@@ -118,8 +118,10 @@ export const auth = betterAuth({
           ...images.map((image) =>
             deleteRecipeImage(image.filename).catch(() => false),
           ),
-          ...videos.map((video) =>
-            deleteRecipeVideo(video.filename).catch(() => false),
+          ...videos.flatMap((video) =>
+            video.filename
+              ? [deleteRecipeVideo(video.filename).catch(() => false)]
+              : [],
           ),
         ]);
         logger.info(

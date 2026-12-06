@@ -27,6 +27,7 @@ import type {
   SuggestedVideoOutcome,
 } from "@/lib/types/import-types";
 import { mapWithLimit } from "@/lib/utils/map-with-limit";
+import { checkImportedEmbeds } from "@/lib/video-embeds/import-embeds";
 
 const logger = createOperationLogger("recipe-import-actions");
 
@@ -51,7 +52,7 @@ export async function importRecipeFromUrlAction(
   }
 
   try {
-    const result = await importRecipeFromUrl(url);
+    const result = await checkImportedEmbeds(await importRecipeFromUrl(url));
     return { success: true, data: await attachImportedPhoto(result, null) };
   } catch (error) {
     if (error instanceof PageFetchError) {
@@ -103,10 +104,9 @@ export async function importRecipeFromPageAction(
 
   try {
     const pageUrl = parseImportUrl(page.url).toString();
-    const result = importRecipeFromPage({
-      url: pageUrl,
-      html: page.html,
-    });
+    const result = await checkImportedEmbeds(
+      importRecipeFromPage({ url: pageUrl, html: page.html }),
+    );
     return {
       success: true,
       data: await attachImportedPhoto(result, page.image),

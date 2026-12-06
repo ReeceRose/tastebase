@@ -81,6 +81,13 @@ export interface JsonLdVideo {
   durationSeconds: number | null;
 }
 
+// A YouTube or Vimeo player found in the page itself, with the text it sits
+// beside so it can be matched to a step.
+export interface PageVideoEmbed {
+  url: string;
+  text: string;
+}
+
 // A tip the recipe's structured data puts between its steps. stepText is the
 // step it follows, or empty when it comes before the first step or after the
 // last.
@@ -102,6 +109,16 @@ export interface ImportedVideo {
   stepNumber: number | null;
 }
 
+// A YouTube or Vimeo player on the recipe page, by its watch address. There
+// is no file to save, so the recipe keeps it as an embedded player.
+export interface ImportedVideoEmbed {
+  url: string;
+  title: string | null;
+  durationSeconds: number | null;
+  thumbnailUrl: string | null;
+  stepNumber: number | null;
+}
+
 export interface ImportedStepPhoto {
   url: string;
   stepNumber: number;
@@ -118,6 +135,7 @@ export interface RecipeImportResult {
   photoUrls: string[];
   stepPhotos: ImportedStepPhoto[];
   videos: ImportedVideo[];
+  videoEmbeds: ImportedVideoEmbed[];
   tips: ImportedTip[];
   videoLink: string | null;
   warnings: string[];

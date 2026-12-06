@@ -1,5 +1,5 @@
 import { PhotoStrip } from "@/components/recipes/photo-strip";
-import { RecipeVideoPlayer } from "@/components/recipes/recipe-video-player";
+import { RecipeVideoItem } from "@/components/recipes/recipe-video-item";
 import type { RecipeSwatch, TemperatureUnit } from "@/lib/types";
 import type {
   RecipeImage,
@@ -124,8 +124,8 @@ export function InstructionSteps({
                       >
                         {stepVideos.map((video) => (
                           <li key={video.id}>
-                            <RecipeVideoPlayer
-                              src={`/api/recipes/videos/${video.filename}`}
+                            <RecipeVideoItem
+                              video={video}
                               title={`Step ${index + 1} video`}
                               clip
                             />

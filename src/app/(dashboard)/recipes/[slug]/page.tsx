@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { Suspense } from "react";
 import { RecipeJsonLd } from "@/components/layout/recipe-json-ld";
 import { RecipePage } from "@/components/layout/recipe-page";
@@ -15,6 +16,7 @@ import { getRecipeListOptions } from "@/lib/server-actions/recipe-list-actions";
 import { trackRecipeView } from "@/lib/server-actions/recipe-tracking-actions";
 import { MeasurementUnit, TemperatureUnit } from "@/lib/types";
 import { requestOrigin } from "@/lib/utils/recipe-json-ld";
+import { recheckRecipeVideoEmbeds } from "@/lib/video-embeds/recheck-embeds";
 
 interface RecipeDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -46,6 +48,9 @@ async function RecipeDetailContent({
     }
     throw new Error(result.error || "Failed to load recipe");
   }
+
+  const videos = result.data.videos;
+  after(() => recheckRecipeVideoEmbeds(videos));
 
   const [favoriteStatus, cooks, lists, usedIn, journal, history] =
     await Promise.all([
