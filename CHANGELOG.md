@@ -4,6 +4,33 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.34 — 2026-12-06
+
+Menus can now make a shopping list for the whole meal.
+
+### What's Changed
+
+#### Features
+
+- **Menu shopping lists**: a new "Shopping list" button on a menu combines the ingredients from every dish into one list, scaled to each dish's servings and shown in your preferred units. Each line shows which dishes need it and how much each one uses.
+- **Tidy the list yourself**: the menu's owner can merge two lines into one or remove items they already have. These changes are saved with the menu and still apply after a recipe is edited.
+- **Printable shopping list**: download the list as a PDF to take to the store.
+
+#### Improvements
+
+- **Smarter ingredient matching**: lines like "dried oregano" and "ground oregano", "cilantro or parsley" and "boneless, skinless chicken thighs" now match the same item. "Packed light brown sugar" counts as brown sugar.
+- **Long ingredient lists**: on large screens the ingredients panel scrolls by itself, so the units and servings controls stay in view.
+
+#### Fixes
+
+- **Recipe import**: lines like "1 packed cup basil" or "2 lightly packed cups spinach" now read the unit correctly and put "packed" in the notes.
+
+### Docker
+
+```
+docker pull ghcr.io/reecerose/tastebase:0.1.34
+```
+
 ## v0.1.33 — 2026-12-06
 
 Printed menus fit their pages better in this release, and the Chrome extension now keeps embedded recipe videos when it captures a page.
