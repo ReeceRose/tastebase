@@ -4,6 +4,26 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.37 — 2026-12-06
+
+Shopping lists got better at spotting when two recipes call for the same ingredient.
+
+### What's Changed
+
+#### Improvements
+- **Brand names no longer split items:** shopping lists now ignore about 80 common brands, such as King Arthur, Bob's Red Mill, Ghirardelli, Rao's, Diamond Crystal and Kerrygold. "King Arthur Unbleached All-Purpose Flour" and "all-purpose flour" now go on one line.
+- **Herbs combine properly:** "snipped fresh chives", "whole fresh chives" and "chives" now count as the same thing. The same goes for basil, mint, parsley, thyme, dill and other common herbs.
+- **"Unbleached" and "bleached" are ignored when matching flour.**
+
+#### Fixes
+- **Gram totals when the recipes show grams:** if every recipe on the list shows an ingredient in grams, as in "⅓ cup flour (40 g)", the total is now added up in grams, like "160 g", instead of being converted from cups.
+
+### Docker
+
+```bash
+docker pull ghcr.io/reecerose/tastebase:0.1.37
+```
+
 ## v0.1.36 — 2026-12-06
 
 Menu shopping lists handle ingredients that offer a choice, like "white or yellow onion", better in this release.
