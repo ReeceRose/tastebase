@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { MenuDetailsDialog } from "@/components/modals/menu-details-dialog";
 import { MenuPrintDialog } from "@/components/modals/menu-print-dialog";
 import { MenuShoppingDialog } from "@/components/modals/menu-shopping-dialog";
-import { MenuShoppingPrintDialog } from "@/components/modals/menu-shopping-print-dialog";
+import { ShoppingPrintDialog } from "@/components/modals/shopping-print-dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,16 +36,14 @@ import {
   deleteMenu,
   updateMenuDetails,
 } from "@/lib/server-actions/menu-actions";
-import {
-  ButtonVariant,
-  type MeasurementUnit,
-  MenuPdfKind,
-  PaperSize,
-  ShoppingPdfSize,
-  ShoppingPdfStyle,
-} from "@/lib/types";
+import { ButtonVariant, type MeasurementUnit, MenuPdfKind } from "@/lib/types";
 import type { MenuDetail, MenuDetailsInput } from "@/lib/types/menu-types";
-import { menuPdfUrl } from "@/lib/utils/menu-pdf-url";
+import {
+  defaultShoppingPdfChoices,
+  menuPdfFilename,
+  menuPdfUrl,
+} from "@/lib/utils/menu-pdf-url";
+import { DEFAULT_SHOPPING_PDF_CHOICES } from "@/lib/utils/shopping-pdf-url";
 
 interface MenuActionsProps {
   menu: MenuDetail;
@@ -87,11 +85,7 @@ export function MenuActions({ menu, system }: MenuActionsProps) {
       showDescriptions: false,
       showTimes: true,
       pagePerCourse: false,
-      paper: PaperSize.LETTER,
-      listStyle: ShoppingPdfStyle.STANDARD,
-      listSize: ShoppingPdfSize.SMALL,
-      twoColumns: true,
-      showDishes: true,
+      ...DEFAULT_SHOPPING_PDF_CHOICES,
     },
     false,
   );
@@ -176,8 +170,16 @@ export function MenuActions({ menu, system }: MenuActionsProps) {
           setShoppingPrintOpen(true);
         }}
       />
-      <MenuShoppingPrintDialog
-        menu={menu}
+      <ShoppingPrintDialog
+        title={menu.title}
+        filename={menuPdfFilename(menu.slug, MenuPdfKind.SHOPPING)}
+        urlFor={(choices, download) =>
+          menuPdfUrl(
+            menu.slug,
+            { ...defaultShoppingPdfChoices(menu.printTheme), ...choices },
+            download,
+          )
+        }
         open={shoppingPrintOpen}
         onOpenChange={setShoppingPrintOpen}
       />

@@ -6,6 +6,7 @@ import { renderMenuPdf } from "@/lib/pdf/render-menu-pdf";
 import { menuPdfFilename } from "@/lib/utils/menu-pdf-url";
 import { measurementSystemFor } from "@/lib/utils/user-preferences";
 import { menuPdfQuerySchema } from "@/lib/validations/menu-schemas";
+import { shoppingChoicesFromQuery } from "@/lib/validations/shopping-pdf-schemas";
 
 const logger = createOperationLogger("menu-pdf");
 
@@ -33,20 +34,8 @@ export async function GET(
       return NextResponse.json({ error: "Menu not found" }, { status: 404 });
     }
 
-    const {
-      kind,
-      theme,
-      subtitle,
-      descriptions,
-      times,
-      perCourse,
-      paper,
-      style,
-      size,
-      columns,
-      dishes,
-      download,
-    } = query.data;
+    const { kind, theme, subtitle, descriptions, times, perCourse, download } =
+      query.data;
     const pdf = await renderMenuPdf(
       menu,
       {
@@ -56,11 +45,7 @@ export async function GET(
         showDescriptions: descriptions,
         showTimes: times,
         pagePerCourse: perCourse,
-        paper,
-        listStyle: style,
-        listSize: size,
-        twoColumns: columns === 2,
-        showDishes: dishes,
+        ...shoppingChoicesFromQuery(query.data),
       },
       measurementSystemFor(session.user.preferredWeightUnit ?? null),
       session.user.id,

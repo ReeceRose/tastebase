@@ -1,16 +1,15 @@
-import {
-  MenuPdfKind,
-  type MenuPrintTheme,
-  PaperSize,
-  ShoppingPdfSize,
-  ShoppingPdfStyle,
-} from "@/lib/types";
+import { MenuPdfKind, type MenuPrintTheme, PaperSize } from "@/lib/types";
 import type { MenuPdfChoices } from "@/lib/types/menu-types";
+import {
+  DEFAULT_SHOPPING_PDF_CHOICES,
+  setShoppingPdfQuery,
+  shoppingPdfFilename,
+} from "@/lib/utils/shopping-pdf-url";
 
 export function menuPdfFilename(slug: string, kind: MenuPdfKind): string {
   const name = slug.replace(/[^a-zA-Z0-9-]/g, "-");
   if (kind === MenuPdfKind.PREP) return `${name}-prep-plan.pdf`;
-  if (kind === MenuPdfKind.SHOPPING) return `${name}-shopping-list.pdf`;
+  if (kind === MenuPdfKind.SHOPPING) return shoppingPdfFilename(slug);
   return `${name}-menu.pdf`;
 }
 
@@ -24,11 +23,7 @@ export function defaultShoppingPdfChoices(
     showDescriptions: false,
     showTimes: false,
     pagePerCourse: false,
-    paper: PaperSize.LETTER,
-    listStyle: ShoppingPdfStyle.STANDARD,
-    listSize: ShoppingPdfSize.SMALL,
-    twoColumns: true,
-    showDishes: true,
+    ...DEFAULT_SHOPPING_PDF_CHOICES,
   };
 }
 
@@ -46,10 +41,7 @@ export function menuPdfUrl(
     if (choices.pagePerCourse) query.set("perCourse", "1");
   }
   if (choices.kind === MenuPdfKind.SHOPPING) {
-    query.set("style", choices.listStyle);
-    query.set("size", choices.listSize);
-    query.set("columns", choices.twoColumns ? "2" : "1");
-    if (!choices.showDishes) query.set("dishes", "0");
+    setShoppingPdfQuery(query, choices);
   }
   if (choices.paper !== PaperSize.LETTER) query.set("paper", choices.paper);
   if (download) query.set("download", "1");

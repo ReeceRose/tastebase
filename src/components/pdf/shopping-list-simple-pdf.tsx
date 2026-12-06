@@ -12,7 +12,7 @@ import {
   shoppingSimpleLine,
 } from "@/lib/pdf/shopping-pdf-layout";
 import { PaperSize } from "@/lib/types";
-import type { MenuShoppingPdfProps } from "@/lib/types/menu-pdf-types";
+import type { ShoppingPdfProps } from "@/lib/types/shopping-pdf-types";
 
 const INK = "#000000";
 const MUTED = "#555555";
@@ -28,6 +28,7 @@ const styles = StyleSheet.create({
   },
   title: { fontFamily: "Helvetica-Bold", fontSize: 15, lineHeight: 1.25 },
   date: { fontSize: 10, lineHeight: 1.25, marginTop: 2, marginBottom: 14 },
+  gap: { marginBottom: 14 },
   columns: { flexDirection: "row", gap: SHOPPING_PDF_COLUMN_GAP },
   column: { flex: 1 },
   row: { flexDirection: "row", gap: SHOPPING_PDF_BOX_GAP },
@@ -45,13 +46,14 @@ const styles = StyleSheet.create({
   },
 });
 
-export function MenuShoppingListSimplePdf({
-  menu,
+export function ShoppingListSimplePdf({
+  title,
+  author,
+  subtitle,
   list,
   uncounted,
-  dateLabel,
   options,
-}: MenuShoppingPdfProps) {
+}: ShoppingPdfProps) {
   const metrics = SHOPPING_SIMPLE_METRICS[options.size];
   const pages = layoutShoppingPages(list.rows, options);
   const size = options.paper === PaperSize.A4 ? "A4" : "LETTER";
@@ -62,19 +64,21 @@ export function MenuShoppingListSimplePdf({
   };
 
   return (
-    <Document title={`${menu.title} shopping list`} author={menu.ownerName}>
+    <Document title={`${title} shopping list`} author={author}>
       {pages.map((page, pageIndex) => (
         <Page key={page.key} size={size} style={styles.page}>
           {pageIndex === 0 ? (
             <View>
               <Text style={styles.title}>
-                {standardFontText(menu.title)} shopping list
+                {standardFontText(title)} shopping list
               </Text>
-              <Text style={styles.date}>{standardFontText(dateLabel)}</Text>
+              {subtitle ? (
+                <Text style={styles.date}>{standardFontText(subtitle)}</Text>
+              ) : (
+                <View style={styles.gap} />
+              )}
               {list.rows.length === 0 ? (
-                <Text style={styles.empty}>
-                  Nothing to buy yet. Add dishes with recipes to the menu.
-                </Text>
+                <Text style={styles.empty}>Nothing to buy yet.</Text>
               ) : null}
             </View>
           ) : null}
@@ -90,7 +94,7 @@ export function MenuShoppingListSimplePdf({
                     <View style={[styles.box, boxStyle]} />
                     <Text style={[styles.text, { fontSize: metrics.text }]}>
                       {standardFontText(shoppingSimpleLine(row))}
-                      {options.showDishes ? (
+                      {options.showDishes && shoppingDishList(row) ? (
                         <Text style={styles.dishes}>
                           {`  (${standardFontText(shoppingDishList(row))})`}
                         </Text>

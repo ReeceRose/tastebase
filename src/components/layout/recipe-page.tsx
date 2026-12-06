@@ -97,6 +97,8 @@ export function RecipePage({
         <div className="lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-3rem)] lg:flex-col">
           <IngredientPanel
             recipeId={recipe.id}
+            recipeSlug={recipe.slug}
+            recipeTitle={recipe.title}
             ingredients={recipe.ingredients}
             servings={recipe.servings}
             preferredSystem={measurementSystem}

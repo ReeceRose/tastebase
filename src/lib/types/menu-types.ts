@@ -2,12 +2,10 @@ import type {
   MenuCourseKind,
   MenuPdfKind,
   MenuPrintTheme,
-  PaperSize,
   RecipeSwatch,
-  ShoppingPdfSize,
-  ShoppingPdfStyle,
 } from "@/lib/types";
 import type { ShoppingListEdits } from "@/lib/types/shopping-list-types";
+import type { ShoppingPdfChoices } from "@/lib/types/shopping-pdf-types";
 
 export interface MenuSummary {
   id: string;
@@ -119,18 +117,13 @@ export interface MenuPrintSettingsInput {
   printSubtitle: string | null;
 }
 
-export interface MenuPdfChoices {
+export interface MenuPdfChoices extends ShoppingPdfChoices {
   kind: MenuPdfKind;
   theme: MenuPrintTheme;
   subtitle: string;
   showDescriptions: boolean;
   showTimes: boolean;
   pagePerCourse: boolean;
-  paper: PaperSize;
-  listStyle: ShoppingPdfStyle;
-  listSize: ShoppingPdfSize;
-  twoColumns: boolean;
-  showDishes: boolean;
 }
 
 // A dish's steps that no task covers yet

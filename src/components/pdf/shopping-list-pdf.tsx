@@ -12,7 +12,7 @@ import {
   shoppingDishList,
 } from "@/lib/pdf/shopping-pdf-layout";
 import { PaperSize } from "@/lib/types";
-import type { MenuShoppingPdfProps } from "@/lib/types/menu-pdf-types";
+import type { ShoppingPdfProps } from "@/lib/types/shopping-pdf-types";
 
 const styles = StyleSheet.create({
   page: {
@@ -25,11 +25,9 @@ const styles = StyleSheet.create({
   },
   eyebrow: { fontSize: 10, fontWeight: 700, color: PDF_INK_MUTED },
   title: { fontSize: 24, fontWeight: 800, marginTop: 2 },
-  date: {
-    fontSize: 11,
-    fontWeight: 700,
-    marginTop: 4,
-    paddingBottom: 10,
+  subtitle: { fontSize: 11, fontWeight: 700, marginTop: 4 },
+  rule: {
+    marginTop: 10,
     marginBottom: 4,
     borderBottomWidth: 2,
     borderBottomColor: PDF_INK,
@@ -64,13 +62,14 @@ const styles = StyleSheet.create({
   },
 });
 
-export function MenuShoppingListPdf({
-  menu,
+export function ShoppingListPdf({
+  title,
+  author,
+  subtitle,
   list,
   uncounted,
-  dateLabel,
   options,
-}: MenuShoppingPdfProps) {
+}: ShoppingPdfProps) {
   const metrics = SHOPPING_PDF_METRICS[options.size];
   const pages = layoutShoppingPages(list.rows, options);
   const size = options.paper === PaperSize.A4 ? "A4" : "LETTER";
@@ -84,18 +83,19 @@ export function MenuShoppingListPdf({
   };
 
   return (
-    <Document title={`${menu.title} shopping list`} author={menu.ownerName}>
+    <Document title={`${title} shopping list`} author={author}>
       {pages.map((page, pageIndex) => (
         <Page key={page.key} size={size} style={styles.page}>
           {pageIndex === 0 ? (
             <View>
               <Text style={styles.eyebrow}>Shopping list</Text>
-              <Text style={styles.title}>{pdfText(menu.title)}</Text>
-              <Text style={styles.date}>{dateLabel}</Text>
+              <Text style={styles.title}>{pdfText(title)}</Text>
+              {subtitle ? (
+                <Text style={styles.subtitle}>{pdfText(subtitle)}</Text>
+              ) : null}
+              <View style={styles.rule} />
               {list.rows.length === 0 ? (
-                <Text style={styles.empty}>
-                  Nothing to buy yet. Add dishes with recipes to the menu.
-                </Text>
+                <Text style={styles.empty}>Nothing to buy yet.</Text>
               ) : null}
             </View>
           ) : null}
@@ -133,7 +133,7 @@ export function MenuShoppingListPdf({
                           </Text>
                         ) : null}
                       </View>
-                      {options.showDishes ? (
+                      {options.showDishes && shoppingDishList(row) ? (
                         <Text style={[styles.meta, metaSize]}>
                           {pdfText(shoppingDishList(row))}
                         </Text>

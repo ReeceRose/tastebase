@@ -3,10 +3,7 @@ import {
   MenuCourseKind,
   MenuPdfKind,
   MenuPrintTheme,
-  PaperSize,
   RecipeSwatch,
-  ShoppingPdfSize,
-  ShoppingPdfStyle,
 } from "@/lib/types";
 import {
   MENU_DISH_DESCRIPTION_MAX,
@@ -18,6 +15,7 @@ import {
   MENU_TASK_LABEL_MAX,
   MENU_TITLE_MAX,
 } from "@/lib/utils/menus";
+import { shoppingPdfQueryFields } from "@/lib/validations/shopping-pdf-schemas";
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -109,12 +107,7 @@ export const menuPdfQuerySchema = z.object({
   descriptions: z.stringbool().default(true),
   times: z.stringbool().default(false),
   perCourse: z.stringbool().default(false),
-  paper: z.enum(PaperSize).default(PaperSize.LETTER),
-  style: z.enum(ShoppingPdfStyle).default(ShoppingPdfStyle.STANDARD),
-  size: z.enum(ShoppingPdfSize).default(ShoppingPdfSize.SMALL),
-  columns: z.coerce.number().int().min(1).max(2).default(2),
-  dishes: z.stringbool().default(true),
-  download: z.stringbool().default(false),
+  ...shoppingPdfQueryFields,
 });
 
 const shoppingKey = z.string().trim().min(1).max(200);

@@ -11,7 +11,7 @@ import { loadMenuShoppingData } from "@/lib/menus/menu-shopping";
 import { getAuthenticatedUser } from "@/lib/server-actions/base";
 import type { ServerActionResult } from "@/lib/server-actions/utils";
 import type {
-  MenuShoppingData,
+  ShoppingData,
   ShoppingListEdits,
 } from "@/lib/types/shopping-list-types";
 import { isNextRedirectError } from "@/lib/utils";
@@ -21,7 +21,7 @@ const logger = createOperationLogger("menu-shopping-actions");
 
 export async function getMenuShoppingData(
   slug: string,
-): Promise<ServerActionResult<MenuShoppingData>> {
+): Promise<ServerActionResult<ShoppingData>> {
   try {
     const user = await getAuthenticatedUser();
     const menu = await loadMenuDetail(slug, user.id);

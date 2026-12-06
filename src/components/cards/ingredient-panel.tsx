@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ServingsStepper } from "@/components/forms/servings-stepper";
+import { RecipeShopping } from "@/components/modals/recipe-shopping";
 import { IngredientList } from "@/components/recipes/ingredient-list";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useIngredientTicks } from "@/hooks/use-ingredient-ticks";
@@ -11,6 +12,8 @@ import type { RecipeIngredient } from "@/lib/types/recipe-types";
 
 interface IngredientPanelProps {
   recipeId: string;
+  recipeSlug: string;
+  recipeTitle: string;
   ingredients: RecipeIngredient[];
   servings: number | null;
   preferredSystem: MeasurementUnit;
@@ -23,6 +26,8 @@ const UNIT_OPTIONS = [
 
 export function IngredientPanel({
   recipeId,
+  recipeSlug,
+  recipeTitle,
   ingredients,
   servings,
   preferredSystem,
@@ -77,13 +82,24 @@ export function IngredientPanel({
       </div>
 
       <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t-2 border-background pt-4">
-        <SegmentedControl
-          label="Units"
-          options={UNIT_OPTIONS}
-          value={system}
-          onValueChange={(value) => setSystem(value as MeasurementUnit)}
-          className="h-9"
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <SegmentedControl
+            label="Units"
+            options={UNIT_OPTIONS}
+            value={system}
+            onValueChange={(value) => setSystem(value as MeasurementUnit)}
+            className="h-9"
+          />
+          {ingredients.length > 0 && (
+            <RecipeShopping
+              slug={recipeSlug}
+              title={recipeTitle}
+              servings={scale.canScale ? scale.servings : null}
+              factor={scale.factor}
+              system={system}
+            />
+          )}
+        </div>
         <div className="flex gap-3 text-meta">
           {scale.isScaled && (
             <button

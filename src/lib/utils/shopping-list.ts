@@ -156,3 +156,20 @@ export function shoppingListText(title: string, list: ShoppingList): string {
   );
   return [`${title}: shopping list`, "", ...lines].join("\n");
 }
+
+// A recipe's shopping list follows the servings the reader picked
+export function scaleShoppingSources(
+  sources: ShoppingSource[],
+  factor: number,
+): ShoppingSource[] {
+  if (factor === 1) return sources;
+  return sources.map((source) => ({
+    ...source,
+    factor: source.factor * factor,
+  }));
+}
+
+export function recipeShoppingSubtitle(servings: number | null): string {
+  if (!servings) return "";
+  return servings === 1 ? "1 serving" : `${servings} servings`;
+}

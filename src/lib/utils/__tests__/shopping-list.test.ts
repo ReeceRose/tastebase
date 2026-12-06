@@ -5,8 +5,10 @@ import {
   buildShoppingList,
   combineShoppingRows,
   EMPTY_SHOPPING_EDITS,
+  recipeShoppingSubtitle,
   removeShoppingRows,
   restoreShoppingRow,
+  scaleShoppingSources,
   separateShoppingRow,
   shoppingListText,
 } from "@/lib/utils/shopping-list";
@@ -305,5 +307,25 @@ describe("buildShoppingList", () => {
     expect(shoppingListText("Christmas Dinner", list)).toBe(
       "Christmas Dinner: shopping list\n\n- Eggs: 2\n- Salt",
     );
+  });
+});
+
+describe("scaleShoppingSources", () => {
+  it("multiplies each line's factor by the servings factor", () => {
+    const scaled = scaleShoppingSources(
+      [source("flour", "100", "g"), source("salt", "1", "tsp", { factor: 2 })],
+      1.5,
+    );
+    expect(scaled.map((line) => line.factor)).toEqual([1.5, 3]);
+    const list = buildShoppingList(scaled, EMPTY_SHOPPING_EDITS, METRIC);
+    expect(list.rows.find((row) => row.label === "Flour")?.total).toBe("150 g");
+  });
+});
+
+describe("recipeShoppingSubtitle", () => {
+  it("names the servings, or nothing when the recipe has none", () => {
+    expect(recipeShoppingSubtitle(6)).toBe("6 servings");
+    expect(recipeShoppingSubtitle(1)).toBe("1 serving");
+    expect(recipeShoppingSubtitle(null)).toBe("");
   });
 });

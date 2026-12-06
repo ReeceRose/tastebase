@@ -68,7 +68,9 @@ const REGULAR_CHAR_WIDTH = 0.52;
 const SAFETY = 0.97;
 
 export function shoppingDishList(row: ShoppingRow): string {
-  return [...new Set(row.parts.map((part) => part.dishTitle))].join(", ");
+  return [...new Set(row.parts.map((part) => part.dishTitle))]
+    .filter(Boolean)
+    .join(", ");
 }
 
 function columnWidth(options: ShoppingPdfLayoutOptions): number {
@@ -102,7 +104,7 @@ export function estimateShoppingRowHeight(
     metrics.text * BOLD_CHAR_WIDTH,
   );
   let height = labelLines * metrics.text * SHOPPING_PDF_LINE_HEIGHT;
-  if (options.showDishes) {
+  if (options.showDishes && shoppingDishList(row)) {
     const dishLines = lineCount(
       shoppingDishList(row),
       textWidth,
@@ -119,9 +121,10 @@ function estimateSimpleRowHeight(
 ): number {
   const metrics = SHOPPING_SIMPLE_METRICS[options.size];
   const textWidth = columnWidth(options) - metrics.box - SHOPPING_PDF_BOX_GAP;
-  const text = options.showDishes
-    ? `${shoppingSimpleLine(row)}  (${shoppingDishList(row)})`
-    : shoppingSimpleLine(row);
+  const text =
+    options.showDishes && shoppingDishList(row)
+      ? `${shoppingSimpleLine(row)}  (${shoppingDishList(row)})`
+      : shoppingSimpleLine(row);
   const lines = lineCount(text, textWidth, metrics.text * SIMPLE_CHAR_WIDTH);
   return (
     lines * metrics.text * SHOPPING_SIMPLE_LINE_HEIGHT + metrics.padding * 2

@@ -39,7 +39,7 @@ export interface ShoppingList {
   removed: ShoppingRow[];
 }
 
-export interface MenuShoppingData {
+export interface ShoppingData {
   sources: ShoppingSource[];
   // Dishes with no recipe the viewer can see, so nothing to count
   uncounted: string[];
@@ -70,4 +70,13 @@ export interface ShoppingDish {
   dishId: string;
   dishTitle: string;
   factor: number;
+}
+
+// A recipe someone is shopping for on its own
+export interface ShoppingRecipe {
+  id: string;
+  slug: string;
+  title: string;
+  servings: number | null;
+  authorName: string;
 }

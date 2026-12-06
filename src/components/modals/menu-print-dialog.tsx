@@ -23,12 +23,11 @@ import {
   MenuPdfKind,
   MenuPrintTheme,
   PaperSize,
-  ShoppingPdfSize,
-  ShoppingPdfStyle,
 } from "@/lib/types";
 import type { MenuDetail } from "@/lib/types/menu-types";
 import { menuPdfFilename, menuPdfUrl } from "@/lib/utils/menu-pdf-url";
 import { MENU_SUBTITLE_MAX, MENU_THEME_LABELS } from "@/lib/utils/menus";
+import { DEFAULT_SHOPPING_PDF_CHOICES } from "@/lib/utils/shopping-pdf-url";
 
 interface MenuPrintDialogProps {
   menu: MenuDetail;
@@ -79,11 +78,8 @@ export function MenuPrintDialog({
     showDescriptions,
     showTimes,
     pagePerCourse,
+    ...DEFAULT_SHOPPING_PDF_CHOICES,
     paper,
-    listStyle: ShoppingPdfStyle.STANDARD,
-    listSize: ShoppingPdfSize.SMALL,
-    twoColumns: true,
-    showDishes: true,
   };
 
   const remember = () => {

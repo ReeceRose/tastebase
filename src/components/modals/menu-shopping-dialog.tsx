@@ -28,7 +28,7 @@ import {
 import { ButtonVariant, type MeasurementUnit } from "@/lib/types";
 import type { MenuDetail } from "@/lib/types/menu-types";
 import type {
-  MenuShoppingData,
+  ShoppingData,
   ShoppingListEdits,
 } from "@/lib/types/shopping-list-types";
 import {
@@ -59,7 +59,7 @@ export function MenuShoppingDialog({
   onOpenChange,
   onPrint,
 }: MenuShoppingDialogProps) {
-  const [data, setData] = useState<MenuShoppingData | null>(null);
+  const [data, setData] = useState<ShoppingData | null>(null);
   const [failed, setFailed] = useState(false);
   const [edits, setEdits] = useState<ShoppingListEdits>(menu.shoppingEdits);
   const [selected, setSelected] = useState<string[]>([]);

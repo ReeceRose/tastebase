@@ -17,20 +17,17 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
 import {
   ButtonVariant,
-  MenuPdfKind,
   PaperSize,
   ShoppingPdfSize,
   ShoppingPdfStyle,
 } from "@/lib/types";
-import type { MenuDetail, MenuPdfChoices } from "@/lib/types/menu-types";
-import {
-  defaultShoppingPdfChoices,
-  menuPdfFilename,
-  menuPdfUrl,
-} from "@/lib/utils/menu-pdf-url";
+import type { ShoppingPdfChoices } from "@/lib/types/shopping-pdf-types";
+import { DEFAULT_SHOPPING_PDF_CHOICES } from "@/lib/utils/shopping-pdf-url";
 
-interface MenuShoppingPrintDialogProps {
-  menu: MenuDetail;
+interface ShoppingPrintDialogProps {
+  title: string;
+  filename: string;
+  urlFor: (choices: ShoppingPdfChoices, download: boolean) => string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -69,21 +66,22 @@ function toSize(value: string): ShoppingPdfSize {
   );
 }
 
-export function MenuShoppingPrintDialog({
-  menu,
+export function ShoppingPrintDialog({
+  title,
+  filename,
+  urlFor,
   open,
   onOpenChange,
-}: MenuShoppingPrintDialogProps) {
+}: ShoppingPrintDialogProps) {
   const dishesId = useId();
-  const defaults = defaultShoppingPdfChoices(menu.printTheme);
+  const defaults = DEFAULT_SHOPPING_PDF_CHOICES;
   const [listStyle, setListStyle] = useState(defaults.listStyle);
   const [listSize, setListSize] = useState(defaults.listSize);
   const [twoColumns, setTwoColumns] = useState(defaults.twoColumns);
   const [showDishes, setShowDishes] = useState(defaults.showDishes);
   const [paper, setPaper] = useState(defaults.paper);
   const [attempt, setAttempt] = useState(0);
-  const choices: MenuPdfChoices = {
-    ...defaults,
+  const choices: ShoppingPdfChoices = {
     paper,
     listStyle,
     listSize,
@@ -96,7 +94,7 @@ export function MenuShoppingPrintDialog({
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Print the shopping list</DialogTitle>
-          <DialogDescription>{menu.title}</DialogDescription>
+          <DialogDescription>{title}</DialogDescription>
         </DialogHeader>
 
         <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,240px)_minmax(0,1fr)]">
@@ -129,7 +127,7 @@ export function MenuShoppingPrintDialog({
               onValueChange={(value) => setTwoColumns(value === "2")}
             />
             <div className="flex items-center justify-between gap-3">
-              <Label htmlFor={dishesId}>Dish under each item</Label>
+              <Label htmlFor={dishesId}>Recipe under each item</Label>
               <Switch
                 id={dishesId}
                 checked={showDishes}
@@ -152,7 +150,7 @@ export function MenuShoppingPrintDialog({
             {open && (
               <RecipeExportPreview
                 key={attempt}
-                url={menuPdfUrl(menu.slug, choices, false)}
+                url={urlFor(choices, false)}
                 onRetry={() => setAttempt((value) => value + 1)}
               />
             )}
@@ -161,20 +159,13 @@ export function MenuShoppingPrintDialog({
 
         <DialogFooter>
           <Button variant={ButtonVariant.SECONDARY} asChild>
-            <a
-              href={menuPdfUrl(menu.slug, choices, false)}
-              target="_blank"
-              rel="noopener"
-            >
+            <a href={urlFor(choices, false)} target="_blank" rel="noopener">
               <ExternalLink className="size-4" />
               Open in new tab
             </a>
           </Button>
           <Button variant={ButtonVariant.ACCENT} asChild>
-            <a
-              href={menuPdfUrl(menu.slug, choices, true)}
-              download={menuPdfFilename(menu.slug, MenuPdfKind.SHOPPING)}
-            >
+            <a href={urlFor(choices, true)} download={filename}>
               <FileDown className="size-4" />
               Download PDF
             </a>

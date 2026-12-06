@@ -20,7 +20,13 @@ interface ShoppingListRowsProps {
 
 function partText(part: ShoppingPart): string {
   const line = [part.quantity, part.name].filter(Boolean).join(" ");
-  return `${part.dishTitle}: ${line}${part.isOptional ? " (optional)" : ""}`;
+  const text = part.dishTitle ? `${part.dishTitle}: ${line}` : line;
+  return `${text}${part.isOptional ? " (optional)" : ""}`;
+}
+
+// One line straight from the recipe would only repeat the row
+function showParts(row: ShoppingRow): boolean {
+  return row.parts.length > 1 || Boolean(row.parts[0]?.dishTitle);
 }
 
 export function ShoppingListRows({
@@ -58,13 +64,15 @@ export function ShoppingListRows({
                   </span>
                 )}
               </div>
-              <ul className="mt-1 space-y-0.5 text-meta text-muted-foreground">
-                {row.parts.map((part) => (
-                  <li key={part.id} className="wrap-break-word">
-                    {partText(part)}
-                  </li>
-                ))}
-              </ul>
+              {showParts(row) && (
+                <ul className="mt-1 space-y-0.5 text-meta text-muted-foreground">
+                  {row.parts.map((part) => (
+                    <li key={part.id} className="wrap-break-word">
+                      {partText(part)}
+                    </li>
+                  ))}
+                </ul>
+              )}
               {editable && row.mergedKeys.length > 0 && (
                 <Button
                   variant={ButtonVariant.GHOST}
