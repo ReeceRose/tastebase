@@ -122,6 +122,9 @@ const DESCRIPTORS = new Set([
   "shelled",
   "loosely",
   "about",
+  "snipped",
+  "unbleached",
+  "bleached",
   "each",
   "coarse",
   "good",
@@ -209,7 +212,7 @@ const SYNONYMS: [RegExp, string][] = [
   [/\bcourgettes?\b/, "zucchini"],
   [/\brocket\b/, "arugula"],
   [
-    /\bwhole (?=(?:black |white |pink )?peppercorns?\b|cloves\b|allspice\b|cumin seeds?\b|coriander seeds?\b|cardamom pods?\b|nutmeg\b)/,
+    /\bwhole (?=(?:fresh )?(?:chives|basil|mint|sage|parsley|cilantro|thyme|oregano|rosemary|dill|tarragon|bay leaf|bay leaves)\b|(?:black |white |pink )?peppercorns?\b|cloves\b|allspice\b|cumin seeds?\b|coriander seeds?\b|cardamom pods?\b|nutmeg\b)/,
     "",
   ],
   [/\b(?:king|tiger|jumbo|colossal) (?=prawns?\b|shrimps?\b)/, ""],
@@ -333,6 +336,10 @@ function withSingularEnd(words: string[]): string {
   return [...words.slice(0, -1), singular(last)].join(" ");
 }
 
+// Brands say nothing about what to buy: "King Arthur all-purpose flour"
+const BRANDS =
+  /\b(?:morton[’']?s|diamond crystal|king arthur|bob[’']?s red mill|gold medal|pillsbury|domino|c&h|kerrygold|land o[’']? ?lakes|philadelphia|hellmann[’']?s|best foods|duke[’']?s|heinz|kraft|ghirardelli|guittard|valrhona|callebaut|nestle|toll house|hershey[’']?s|baker[’']?s|fleischmann[’']?s|red star|saf|kikkoman|lee kum kee|frank[’']?s redhot|tabasco|cholula|maille|grey poupon|mccormick|simply organic|better than bouillon|swanson|kitchen basics|imperial|redpath|lantic|crisco|mazola|bertolli|colavita|california olive ranch|cabot|tillamook|horizon|organic valley|fage|chobani|oikos|stonyfield|libby[’']?s|carnation|eagle brand|karo|lyle[’']?s|ocean spray|knorr|oxo|maggi|goya|mutti|cento|muir glen|hunt[’']?s|rao[’']?s|de cecco|barilla|garofalo)\b/g;
+
 // "8 to 10 ounce each chicken breasts" and "28-oz can tomatoes": sizes an
 // importer left in the name
 const MEASURE_IN_NAME =
@@ -360,7 +367,7 @@ function mainPhrase(name: string): string {
     .replace(MEASURE_IN_NAME, " ")
     .replace(NUMBER_RANGE, " ");
   return namingSegment(cleaned)
-    .replace(/\b(?:morton[’']?s|diamond crystal)\b/g, " ")
+    .replace(BRANDS, " ")
     .split(
       /\s(?:such as|like|e\.g\.|eg|with|for|to taste|divided|plus more|plus extra|or more|at room temperature)(?:\s|$)/,
     )[0]

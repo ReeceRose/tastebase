@@ -5,6 +5,7 @@ import {
   displayIngredientAmount,
   matchUnitToAmount,
 } from "@/lib/utils/ingredient-scaling";
+import { parseQuantity, parseRange } from "@/lib/utils/quantity-parsing";
 import { comparableAmount } from "@/lib/utils/recipe-compare";
 import { formatAmount, normalizeUnit } from "@/lib/utils/unit-conversions";
 
@@ -175,11 +176,49 @@ function measureText(
     : formatVolume(total, system);
 }
 
+// The kind of unit the dish's own line shows: "⅓ cup flour (40 g)" shows
+// grams to a metric reader, so its total should be grams too
+interface ShownMeasure {
+  dimension: Dimension | null;
+  grams: number | null;
+}
+
+function shownMeasure(item: Measured, system: MeasurementUnit): ShownMeasure {
+  const { source } = item;
+  const shown = displayIngredientAmount(
+    source.amount,
+    source.unit,
+    source.factor,
+    system,
+    source.name,
+  );
+  const unit = normalizeUnit(shown.unit);
+  const range = parseRange(shown.amount);
+  const quantity = range
+    ? (range.low + range.high) / 2
+    : parseQuantity(shown.amount);
+  if (GRAMS[unit]) {
+    return {
+      dimension: Dimension.WEIGHT,
+      grams: quantity === null ? null : quantity * GRAMS[unit],
+    };
+  }
+  return {
+    dimension: MILLILITRES[unit] ? Dimension.VOLUME : null,
+    grams: null,
+  };
+}
+
 function measuredPieces(
   measured: Measured[],
   system: MeasurementUnit,
 ): string[] {
   if (measured.length === 0) return [];
+  const shown = measured.map((item) => shownMeasure(item, system));
+  if (shown.every((measure) => measure.grams !== null)) {
+    const grams = shown.reduce((sum, measure) => sum + (measure.grams ?? 0), 0);
+    return [formatWeight(grams, system)];
+  }
   if (measured.every((item) => item.amount.weight !== null)) {
     const sameVolumeUnit =
       measured.every((item) => item.amount.volume !== null) &&

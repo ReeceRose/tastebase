@@ -202,6 +202,18 @@ describe("shoppingTotal", () => {
     ).toBe("1 orange");
   });
 
+  it("adds grams when the dishes show grams", () => {
+    expect(
+      shoppingTotal(
+        [
+          source("all-purpose flour (40 g)", "1/3", "cup"),
+          source("all-purpose flour (120 g)", "1", "cup"),
+        ],
+        METRIC,
+      ),
+    ).toBe("160 g");
+  });
+
   it("is empty when nothing has an amount", () => {
     expect(shoppingTotal([source("salt", null, null)], METRIC)).toBe("");
   });
