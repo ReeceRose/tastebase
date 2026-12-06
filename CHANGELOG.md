@@ -4,6 +4,24 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.36 — 2026-12-06
+
+Menu shopping lists handle ingredients that offer a choice, like "white or yellow onion", better in this release.
+
+### What's Changed
+
+#### Fixes
+- An ingredient written as a choice of colour or kind, like "white or yellow onion" or "green or red bell pepper", now goes on the shopping list as the vegetable. Before, the list could show only the describing word, such as "white".
+
+#### Improvements
+- White, sweet and Spanish onions now combine with plain onions on shopping lists, the same way yellow and brown onions already did.
+
+### Docker
+
+```bash
+docker pull ghcr.io/reecerose/tastebase:0.1.36
+```
+
 ## v0.1.35 — 2026-12-06
 
 Menu shopping lists now include the ingredients of linked recipes and add up more of your lines correctly.
