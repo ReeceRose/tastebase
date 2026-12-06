@@ -4,6 +4,27 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.33 — 2026-12-06
+
+Printed menus fit their pages better in this release, and the Chrome extension now keeps embedded recipe videos when it captures a page.
+
+### What's Changed
+
+#### Features
+- **A page for each course:** the menu print dialog has a new "A page for each course" switch. Each course prints on its own page under the menu's title and date, which suits place cards or a menu that changes with each course.
+
+#### Fixes
+- **Embedded videos in extension captures:** pages captured with the Chrome extension used to lose their YouTube and Vimeo players, so step videos were never offered. The extension now keeps those players, including ones a site wraps in its own player, and Tastebase can offer them as step videos the same way it does for imported pages.
+
+#### Improvements
+- **Fine dining cards fit the page:** when a menu has a lot of courses or dishes, the fine dining theme tightens its spacing so the card stays on one page on Letter or A4 paper.
+
+### Docker
+
+```
+docker pull ghcr.io/reecerose/tastebase:0.1.33
+```
+
 ## v0.1.32 — 2026-12-06
 
 Recipes you import can now bring along the YouTube and Vimeo videos that sit beside their steps.
