@@ -4,6 +4,30 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.38 — 2026-12-06
+
+Menu shopping lists now come with print options, so you can set up the printed list the way you like it.
+
+### What's Changed
+
+#### Features
+- **Shopping list print options**: printing a menu's shopping list now opens its own dialog with a live preview. You can choose:
+  - **Style**: Standard (bold names with the amounts lined up on the right) or Simple (plain text and checkboxes, like a typed list)
+  - **Text size**: small, medium or large
+  - **Columns**: one or two
+  - **Dish under each item**: show or hide which dish each ingredient is for
+  - **Paper size**: Letter or A4
+- You can open the printed list straight from the menu's actions as well as from the shopping list.
+
+#### Improvements
+- The standard shopping list PDF has a new layout that fits more on each page and splits long lists more neatly across columns and pages.
+
+### Docker
+
+```
+docker pull ghcr.io/reecerose/tastebase:0.1.38
+```
+
 ## v0.1.37 — 2026-12-06
 
 Shopping lists got better at spotting when two recipes call for the same ingredient.
