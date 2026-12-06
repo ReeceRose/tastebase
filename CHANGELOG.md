@@ -4,6 +4,28 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.32 — 2026-12-06
+
+Recipes you import can now bring along the YouTube and Vimeo videos that sit beside their steps.
+
+### What's Changed
+
+#### Features
+- **Embedded step videos on import**: when a recipe page has a YouTube or Vimeo player next to a step, the editor offers it next to the suggested photos and videos. This also works for players a site wraps in its own embed, as King Arthur does.
+- **Videos on steps and in cook mode**: an embed you add plays on its step and in cook mode. Embeds not tied to a step go in the recipe's Video panel.
+
+#### Improvements
+- **Removed videos are caught**: Tastebase checks that a video still plays before offering it, then checks again at most once a week when someone opens the recipe. If a video has been taken down, it's hidden from the recipe and cook mode and flagged in the editor. A network problem never marks a video as removed.
+- **No extra storage**: embeds play from YouTube or Vimeo, so nothing is downloaded to your uploads folder.
+
+### Docker
+
+```
+docker pull ghcr.io/reecerose/tastebase:0.1.32
+```
+
+This release includes a database migration, which runs on its own when the container starts.
+
 ## v0.1.31 — 2026-12-06
 
 This is a maintenance release: every dependency is updated to its latest version.
