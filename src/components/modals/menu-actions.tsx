@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { MenuDetailsDialog } from "@/components/modals/menu-details-dialog";
 import { MenuPrintDialog } from "@/components/modals/menu-print-dialog";
 import { MenuShoppingDialog } from "@/components/modals/menu-shopping-dialog";
+import { MenuShoppingPrintDialog } from "@/components/modals/menu-shopping-print-dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,6 +41,8 @@ import {
   type MeasurementUnit,
   MenuPdfKind,
   PaperSize,
+  ShoppingPdfSize,
+  ShoppingPdfStyle,
 } from "@/lib/types";
 import type { MenuDetail, MenuDetailsInput } from "@/lib/types/menu-types";
 import { menuPdfUrl } from "@/lib/utils/menu-pdf-url";
@@ -53,6 +56,7 @@ export function MenuActions({ menu, system }: MenuActionsProps) {
   const router = useRouter();
   const [printOpen, setPrintOpen] = useState(false);
   const [shoppingOpen, setShoppingOpen] = useState(false);
+  const [shoppingPrintOpen, setShoppingPrintOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [isDeleting, startDeleting] = useTransition();
@@ -84,6 +88,10 @@ export function MenuActions({ menu, system }: MenuActionsProps) {
       showTimes: true,
       pagePerCourse: false,
       paper: PaperSize.LETTER,
+      listStyle: ShoppingPdfStyle.STANDARD,
+      listSize: ShoppingPdfSize.SMALL,
+      twoColumns: true,
+      showDishes: true,
     },
     false,
   );
@@ -163,6 +171,15 @@ export function MenuActions({ menu, system }: MenuActionsProps) {
         system={system}
         open={shoppingOpen}
         onOpenChange={setShoppingOpen}
+        onPrint={() => {
+          setShoppingOpen(false);
+          setShoppingPrintOpen(true);
+        }}
+      />
+      <MenuShoppingPrintDialog
+        menu={menu}
+        open={shoppingPrintOpen}
+        onOpenChange={setShoppingPrintOpen}
       />
 
       {menu.isOwner && (

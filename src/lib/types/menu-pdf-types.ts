@@ -1,4 +1,4 @@
-import type { PaperSize } from "@/lib/types";
+import type { ShoppingPdfLayoutOptions } from "@/lib/pdf/shopping-pdf-layout";
 import type { MenuDetail, MenuPdfChoices } from "@/lib/types/menu-types";
 import type { ShoppingList } from "@/lib/types/shopping-list-types";
 
@@ -13,5 +13,5 @@ export interface MenuShoppingPdfProps {
   list: ShoppingList;
   uncounted: string[];
   dateLabel: string;
-  paper: PaperSize;
+  options: ShoppingPdfLayoutOptions;
 }

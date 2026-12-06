@@ -29,3 +29,17 @@ export function pdfText(text: string): string {
     .replace(/ {2,}/g, " ")
     .trim();
 }
+
+// Characters past Latin-1 that the PDF standard fonts (Helvetica) can still draw
+const WIN_ANSI_EXTRAS = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ");
+
+// For the built-in Helvetica: keeps the letter and drops accents it has no glyph for
+export function standardFontText(text: string): string {
+  return [...pdfText(text)]
+    .map((char) => {
+      if (char.charCodeAt(0) <= 0xff || WIN_ANSI_EXTRAS.has(char)) return char;
+      const base = char.normalize("NFD").replace(/\p{M}/gu, "");
+      return base.length > 0 && base.charCodeAt(0) <= 0xff ? base : "";
+    })
+    .join("");
+}

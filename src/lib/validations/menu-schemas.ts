@@ -5,6 +5,8 @@ import {
   MenuPrintTheme,
   PaperSize,
   RecipeSwatch,
+  ShoppingPdfSize,
+  ShoppingPdfStyle,
 } from "@/lib/types";
 import {
   MENU_DISH_DESCRIPTION_MAX,
@@ -108,6 +110,10 @@ export const menuPdfQuerySchema = z.object({
   times: z.stringbool().default(false),
   perCourse: z.stringbool().default(false),
   paper: z.enum(PaperSize).default(PaperSize.LETTER),
+  style: z.enum(ShoppingPdfStyle).default(ShoppingPdfStyle.STANDARD),
+  size: z.enum(ShoppingPdfSize).default(ShoppingPdfSize.SMALL),
+  columns: z.coerce.number().int().min(1).max(2).default(2),
+  dishes: z.stringbool().default(true),
   download: z.stringbool().default(false),
 });
 

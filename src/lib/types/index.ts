@@ -358,6 +358,17 @@ export enum PaperSize {
   A4 = "a4",
 }
 
+export enum ShoppingPdfStyle {
+  STANDARD = "standard",
+  SIMPLE = "simple",
+}
+
+export enum ShoppingPdfSize {
+  SMALL = "small",
+  MEDIUM = "medium",
+  LARGE = "large",
+}
+
 // Common type aliases for Pick/Omit patterns
 export type UserPreferencesSubset = Pick<
   User,

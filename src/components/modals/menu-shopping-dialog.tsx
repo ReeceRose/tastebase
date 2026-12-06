@@ -1,6 +1,13 @@
 "use client";
 
-import { Combine, Copy, FileDown, Trash2, Undo2 } from "lucide-react";
+import {
+  Combine,
+  Copy,
+  ExternalLink,
+  Printer,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ShoppingListRows } from "@/components/lists/shopping-list-rows";
@@ -18,18 +25,16 @@ import {
   getMenuShoppingData,
   saveShoppingListEdits,
 } from "@/lib/server-actions/menu-shopping-actions";
-import {
-  ButtonVariant,
-  type MeasurementUnit,
-  MenuPdfKind,
-  PaperSize,
-} from "@/lib/types";
+import { ButtonVariant, type MeasurementUnit } from "@/lib/types";
 import type { MenuDetail } from "@/lib/types/menu-types";
 import type {
   MenuShoppingData,
   ShoppingListEdits,
 } from "@/lib/types/shopping-list-types";
-import { menuPdfFilename, menuPdfUrl } from "@/lib/utils/menu-pdf-url";
+import {
+  defaultShoppingPdfChoices,
+  menuPdfUrl,
+} from "@/lib/utils/menu-pdf-url";
 import {
   buildShoppingList,
   combineShoppingRows,
@@ -44,6 +49,7 @@ interface MenuShoppingDialogProps {
   system: MeasurementUnit;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onPrint: () => void;
 }
 
 export function MenuShoppingDialog({
@@ -51,6 +57,7 @@ export function MenuShoppingDialog({
   system,
   open,
   onOpenChange,
+  onPrint,
 }: MenuShoppingDialogProps) {
   const [data, setData] = useState<MenuShoppingData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -232,26 +239,27 @@ export function MenuShoppingDialog({
             <Copy className="size-4" />
             Copy
           </Button>
-          <Button variant={ButtonVariant.ACCENT} asChild>
+          <Button variant={ButtonVariant.SECONDARY} asChild>
             <a
               href={menuPdfUrl(
                 menu.slug,
-                {
-                  kind: MenuPdfKind.SHOPPING,
-                  theme: menu.printTheme,
-                  subtitle: "",
-                  showDescriptions: false,
-                  showTimes: false,
-                  pagePerCourse: false,
-                  paper: PaperSize.LETTER,
-                },
-                true,
+                defaultShoppingPdfChoices(menu.printTheme),
+                false,
               )}
-              download={menuPdfFilename(menu.slug, MenuPdfKind.SHOPPING)}
+              target="_blank"
+              rel="noopener"
             >
-              <FileDown className="size-4" />
-              Download PDF
+              <ExternalLink className="size-4" />
+              Open in new tab
             </a>
+          </Button>
+          <Button
+            variant={ButtonVariant.ACCENT}
+            onClick={onPrint}
+            disabled={!list || list.rows.length === 0}
+          >
+            <Printer className="size-4" />
+            Print or download
           </Button>
         </DialogFooter>
       </DialogContent>

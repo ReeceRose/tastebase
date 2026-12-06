@@ -23,6 +23,8 @@ import {
   MenuPdfKind,
   MenuPrintTheme,
   PaperSize,
+  ShoppingPdfSize,
+  ShoppingPdfStyle,
 } from "@/lib/types";
 import type { MenuDetail } from "@/lib/types/menu-types";
 import { menuPdfFilename, menuPdfUrl } from "@/lib/utils/menu-pdf-url";
@@ -78,6 +80,10 @@ export function MenuPrintDialog({
     showTimes,
     pagePerCourse,
     paper,
+    listStyle: ShoppingPdfStyle.STANDARD,
+    listSize: ShoppingPdfSize.SMALL,
+    twoColumns: true,
+    showDishes: true,
   };
 
   const remember = () => {

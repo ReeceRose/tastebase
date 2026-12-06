@@ -41,6 +41,10 @@ export async function GET(
       times,
       perCourse,
       paper,
+      style,
+      size,
+      columns,
+      dishes,
       download,
     } = query.data;
     const pdf = await renderMenuPdf(
@@ -53,6 +57,10 @@ export async function GET(
         showTimes: times,
         pagePerCourse: perCourse,
         paper,
+        listStyle: style,
+        listSize: size,
+        twoColumns: columns === 2,
+        showDishes: dishes,
       },
       measurementSystemFor(session.user.preferredWeightUnit ?? null),
       session.user.id,

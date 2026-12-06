@@ -10,7 +10,7 @@ import {
 } from "@/lib/pdf/recipe-pdf-content";
 import { loadRecipePdfPhotos } from "@/lib/pdf/recipe-pdf-photos";
 import { RECIPE_PDF_SCREEN_LAYOUTS } from "@/lib/pdf/recipe-pdf-screen-layouts";
-import { pdfText } from "@/lib/pdf/recipe-pdf-text";
+import { pdfText, standardFontText } from "@/lib/pdf/recipe-pdf-text";
 import { renderRecipePdf } from "@/lib/pdf/render-recipe-pdf";
 import {
   MeasurementUnit,
@@ -595,5 +595,19 @@ describe("renderRecipePdf", () => {
       },
     );
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+  });
+});
+
+describe("standardFontText", () => {
+  it("keeps Latin-1 and Windows punctuation", () => {
+    expect(standardFontText("Crème fraîche – ¼ cup › glaze")).toBe(
+      "Crème fraîche – ¼ cup › glaze",
+    );
+  });
+
+  it("drops accents Helvetica can't draw and spells out fractions", () => {
+    expect(standardFontText("Żubrówka, Dvořák, 1⅓ cups")).toBe(
+      "Zubrówka, Dvorák, 1 1/3 cups",
+    );
   });
 });

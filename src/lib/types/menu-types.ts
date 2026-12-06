@@ -4,6 +4,8 @@ import type {
   MenuPrintTheme,
   PaperSize,
   RecipeSwatch,
+  ShoppingPdfSize,
+  ShoppingPdfStyle,
 } from "@/lib/types";
 import type { ShoppingListEdits } from "@/lib/types/shopping-list-types";
 
@@ -125,6 +127,10 @@ export interface MenuPdfChoices {
   showTimes: boolean;
   pagePerCourse: boolean;
   paper: PaperSize;
+  listStyle: ShoppingPdfStyle;
+  listSize: ShoppingPdfSize;
+  twoColumns: boolean;
+  showDishes: boolean;
 }
 
 // A dish's steps that no task covers yet
