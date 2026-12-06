@@ -21,16 +21,32 @@ const pendingInMemory = new Map();
 const progressByTab = new Map();
 
 // Runs in the recipe page. Drops scripts, styles and media so only the
-// markup and the JSON-LD recipe data are sent.
+// markup and the JSON-LD recipe data are sent. YouTube and Vimeo players are
+// kept, down to their address, so Tastebase can offer them as step videos;
+// some sites wrap them in their own player address, so the whole address is
+// searched.
 function capturePage() {
+  const VIDEO_PLAYER = /youtube|youtu\.be|vimeo/i;
+  const SOURCES = ["src", "data-src", "data-lazy-src"];
   const root = document.documentElement.cloneNode(true);
   root
     .querySelectorAll(
-      'script:not([type="application/ld+json"]), style, link, svg, iframe, noscript, template, video, audio, canvas, picture source',
+      'script:not([type="application/ld+json"]), style, link, svg, noscript, template, video, audio, canvas, picture source',
     )
     .forEach((element) => {
       element.remove();
     });
+  root.querySelectorAll("iframe").forEach((frame) => {
+    const source = SOURCES.map((name) => frame.getAttribute(name)).find(
+      (value) => value && VIDEO_PLAYER.test(value),
+    );
+    if (!source) {
+      frame.remove();
+      return;
+    }
+    for (const name of frame.getAttributeNames()) frame.removeAttribute(name);
+    frame.setAttribute("src", source);
+  });
   root.querySelectorAll("img").forEach((image) => {
     image.removeAttribute("srcset");
   });
