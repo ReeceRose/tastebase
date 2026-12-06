@@ -4,6 +4,26 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.39 — 2026-12-06
+
+You can now print a shopping list straight from any recipe page.
+
+### What's Changed
+
+#### Features
+- **Shopping list for a single recipe**: a new button on a recipe's ingredient panel prints a shopping list for that recipe. It uses the servings and units you've chosen, and it includes the ingredients of any linked recipes, such as a sauce or dough made from another recipe.
+- **Two print styles**: pick the standard layout or a simpler one, the same choice menus already offer.
+
+#### Improvements
+- Menu and recipe shopping lists now share one print dialog and one layout, so they look and behave the same.
+- Combine and remove edits still apply only to a menu's shopping list. A recipe's list prints as it is.
+
+### Docker
+
+```bash
+docker pull ghcr.io/reecerose/tastebase:0.1.39
+```
+
 ## v0.1.38 — 2026-12-06
 
 Menu shopping lists now come with print options, so you can set up the printed list the way you like it.
