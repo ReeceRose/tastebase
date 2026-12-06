@@ -4,6 +4,22 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.31 — 2026-12-06
+
+This is a maintenance release: every dependency is updated to its latest version.
+
+### What's Changed
+
+#### Improvements
+- Updated all of Tastebase's dependencies to their latest versions. This brings in upstream bug fixes, security patches and performance improvements.
+- Nothing has changed in how the app works, and no database migration is needed. Pull the new image and restart.
+
+### Docker
+
+```bash
+docker pull ghcr.io/reecerose/tastebase:0.1.31
+```
+
 ## v0.1.30 — 2026-12-04
 
 A small menu planning update: when you link a task to a recipe's steps, you can now see which steps other tasks already cover.
