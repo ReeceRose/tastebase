@@ -4,6 +4,24 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.40 — 2026-12-10
+
+Pages now show a loading outline right away instead of a blank screen while they load.
+
+### What's Changed
+
+#### Improvements
+- Opening a page now shows a placeholder version of it straight away, and your content fills in once it's ready.
+- This covers the home page, the recipe library, recipe pages, cook mode, the recipe editor and new recipe page, recipe comparison, favourites, recently viewed, lists and tags.
+- It also covers the journal timeline, year in review, monthly recaps and the photo wall.
+- Menus and settings get placeholders too, along with each individual menu page.
+
+### Docker
+
+```bash
+docker pull ghcr.io/reecerose/tastebase:0.1.40
+```
+
 ## v0.1.39 — 2026-12-06
 
 You can now print a shopping list straight from any recipe page.
