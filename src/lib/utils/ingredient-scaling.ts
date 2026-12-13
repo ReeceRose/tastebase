@@ -16,6 +16,7 @@ import {
 import {
   formatAmount,
   formatTemperatureForDisplay,
+  normalizeUnit,
 } from "@/lib/utils/unit-conversions";
 
 export { parseQuantity };
@@ -145,6 +146,27 @@ function scaleAdjustmentInName(name: string, factor: number): string {
   return `${name.slice(0, adjustment.start)}, ${adjustment.word} ${amount} ${unit}`;
 }
 
+const FLUID_OUNCES: Record<string, number> = {
+  tsp: 1 / 6,
+  tbsp: 1 / 2,
+  cup: 8,
+  pt: 16,
+  qt: 32,
+  gal: 128,
+};
+
+// "8 cups stock (64 ounces)" means fluid ounces: the same volume again, not a
+// weight. Ounces that match the volume this closely are read that way.
+function isSameVolume(measure: NoteMeasure, amount: string, unit: string) {
+  const perUnit = FLUID_OUNCES[normalizeUnit(unit)];
+  const quantity = parseQuantity(amount);
+  if (!perUnit || quantity === null || normalizeUnit(measure.unit) !== "oz") {
+    return false;
+  }
+  const fluidOunces = perUnit * quantity;
+  return Math.abs(measure.quantity - fluidOunces) <= fluidOunces * 0.05;
+}
+
 // The author's measure in the reader's system beats a conversion. It's the
 // total amount, so an adjustment to the cups or spoons no longer applies.
 function authorMeasureFor(
@@ -207,10 +229,26 @@ export function displayIngredientAmount(
 
   const isPlainAmount =
     parseQuantity(scaled) !== null || parseRange(scaled) !== null;
-  const note =
+  const found =
     isPlainAmount && isMeasuringUnit(baseUnit)
       ? findMeasureNote(baseName)
       : null;
+  const weights =
+    found && system === MeasurementUnit.METRIC && amount
+      ? found.measures.filter(
+          (measure) => !isSameVolume(measure, amount, baseUnit),
+        )
+      : (found?.measures ?? []);
+  if (found && weights.length === 0) {
+    return displayIngredientAmount(
+      amount,
+      unit,
+      factor,
+      system,
+      withoutNote(baseName, found),
+    );
+  }
+  const note = found ? { ...found, measures: weights } : null;
   const authorMeasure = note ? authorMeasureFor(note, baseUnit, system) : null;
 
   if (note && authorMeasure && system) {

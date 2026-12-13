@@ -101,7 +101,17 @@ describe("measures kept in an ingredient's name", () => {
   });
 
   it("converts the author's weight when it isn't in metric", () => {
-    expect(show("1", "cup", "flour (8 oz)", 1, METRIC)).toBe("225 g | flour");
+    expect(show("1", "cup", "sugar (7 oz)", 1, METRIC)).toBe("200 g | sugar");
+  });
+
+  it("reads ounces that match the volume as fluid ounces", () => {
+    expect(
+      show("8", "cups", "vegetable or chicken stock (64 ounces)", 1, METRIC),
+    ).toBe("2 L | vegetable or chicken stock");
+    expect(show("1", "cup", "butter (8 oz)", 1, METRIC)).toBe("225 g | butter");
+    expect(show("8", "cups", "stock (64 ounces)", 1, IMPERIAL)).toBe(
+      "8 cups | stock (64 ounces)",
+    );
   });
 
   it("keeps cups in imperial and scales the weight beside them", () => {
