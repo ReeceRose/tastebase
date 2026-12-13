@@ -4,6 +4,22 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.41 — 2026-12-13
+
+A small fix to how ingredient amounts convert to metric.
+
+### What's Changed
+
+#### Fixes
+
+- When a recipe gives ounces beside a volume that matches it, like "8 cups stock (64 ounces)", Tastebase now treats them as fluid ounces. In metric that line shows as 2 L instead of being converted as a weight. Ounces that don't match the volume, like "1 cup butter (8 oz)", are still read as a weight (225 g).
+
+### Docker
+
+```bash
+docker pull ghcr.io/reecerose/tastebase:0.1.41
+```
+
 ## v0.1.40 — 2026-12-10
 
 Pages now show a loading outline right away instead of a blank screen while they load.
