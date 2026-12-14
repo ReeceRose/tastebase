@@ -4,6 +4,33 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.42 — 2026-12-14
+
+Pasting a recipe as text, or importing one from a photo, now picks up more of what you paste.
+
+### What's Changed
+
+#### Features
+- **Notes come along.** "Notes" and "Storage" sections in pasted or photographed recipes are saved as recipe notes instead of being dropped or mixed into the steps. Each section keeps its own name.
+- **Video links are picked up.** The first YouTube or Vimeo link in pasted text fills the recipe's video link, and it's taken out of the text.
+
+#### Fixes
+- Temperatures written without a degree sign, like "350F" or "180 C", are now recognised. Amounts like "10 c water" still read as cups.
+- Page clutter after the ingredients is no longer taken for steps.
+- An ingredient that starts with a cooking word (such as "chopped") stays an ingredient when it's under an ingredients heading.
+- The recipe title is no longer mistaken for a section heading, and servings are kept.
+
+#### Improvements
+- Sections with unusual headings like "Items" or "What to do" are recognised from the lines under them, including numbered lists.
+- Ingredients listed after the method are found.
+- Short steps stay separate, while lines that wrap onto the next line are joined back together.
+
+### Docker
+
+```
+docker pull ghcr.io/reecerose/tastebase:0.1.42
+```
+
 ## v0.1.41 — 2026-12-13
 
 A small fix to how ingredient amounts convert to metric.
