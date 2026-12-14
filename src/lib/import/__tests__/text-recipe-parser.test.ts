@@ -22,6 +22,41 @@ Instructions
 Notes
 Leftovers freeze well.`;
 
+const RASPBERRY_COULIS = `Raspberry Coulie
+
+Items
+- 6oz raspberries 
+- 1/4 cup water
+- 1/4 cups sugar
+
+Instructions 
+- in saucepan combine all ingredients
+- Bring to boil
+- Turn heat to low
+- Cook for 5 minutes or until sugar is dissolved 
+- Blend
+- Strain all seeds and then refrigerate`;
+
+const COULIS_INGREDIENTS = ["raspberries", "water", "sugar"];
+const COULIS_STEPS = [
+  "in saucepan combine all ingredients",
+  "Bring to boil",
+  "Turn heat to low",
+  "Cook for 5 minutes or until sugar is dissolved",
+  "Blend",
+  "Strain all seeds and then refrigerate",
+];
+
+function namesAndSteps(text: string) {
+  const { recipe } = parseRecipeText(text, null);
+  return {
+    title: recipe.title,
+    description: recipe.description,
+    ingredients: recipe.ingredients.map((item) => item.name),
+    steps: recipe.instructions.map((step) => step.instruction),
+  };
+}
+
 describe("parseRecipeText", () => {
   it("parses a recipe with headings", () => {
     const { recipe, confidence } = parseRecipeText(TIDY_RECIPE, null);
@@ -46,11 +81,42 @@ describe("parseRecipeText", () => {
     expect(confidence).toBeGreaterThanOrEqual(0.9);
   });
 
-  it("ignores notes after the instructions", () => {
-    const { recipe } = parseRecipeText(TIDY_RECIPE, null);
+  it("keeps notes after the instructions out of the steps", () => {
+    const { recipe, notes } = parseRecipeText(TIDY_RECIPE, null);
     expect(
       recipe.instructions.some((step) => step.instruction.includes("freeze")),
     ).toBe(false);
+    expect(notes).toEqual(["Leftovers freeze well."]);
+  });
+
+  it("keeps each notes section, named when it isn't just notes", () => {
+    const { notes, recipe } = parseRecipeText(
+      `Stew\nIngredients\n1 lb beef\nMethod\n1. Brown the beef.\nTips:\n- Use chuck.\n- Makes great leftovers.\nStorage\nKeeps 3 days in the fridge and\nfreezes for a month.\nNutrition facts\n300 calories\n12 comments\nLoved it!`,
+      null,
+    );
+    expect(notes).toEqual([
+      "Use chuck.\nMakes great leftovers.",
+      "Storage\nKeeps 3 days in the fridge and freezes for a month.",
+    ]);
+    expect(recipe.servings).toBeNull();
+  });
+
+  it("keeps short note lines apart", () => {
+    expect(
+      parseRecipeText(
+        "Toast\nIngredients\n1 slice bread\nMethod\n1. Toast it.\nNotes\nBest served warm\nKeeps a day\nor two if wrapped",
+        null,
+      ).notes,
+    ).toEqual(["Best served warm\nKeeps a day or two if wrapped"]);
+  });
+
+  it("skips an empty notes heading", () => {
+    expect(
+      parseRecipeText(
+        "Toast\nIngredients\n1 slice bread\nMethod\n1. Toast it.\nNotes",
+        null,
+      ).notes,
+    ).toEqual([]);
   });
 
   it("accepts markdown headings and ingredient group labels", () => {
@@ -216,5 +282,122 @@ A simple family dessert.
     );
     expect(recipe.ingredients).toHaveLength(0);
     expect(confidence).toBeLessThan(0.6);
+  });
+
+  describe("sections without the usual headings", () => {
+    it("reads a list under a heading it doesn't know", () => {
+      const { recipe } = parseRecipeText(RASPBERRY_COULIS, null);
+      expect(recipe.title).toBe("Raspberry Coulie");
+      expect(recipe.description).toBeNull();
+      expect(
+        recipe.ingredients.map((row) => [row.quantity, row.unit, row.name]),
+      ).toEqual([
+        ["6", "oz", "raspberries"],
+        ["1/4", "cup", "water"],
+        ["1/4", "cups", "sugar"],
+      ]);
+      expect(recipe.instructions.map((step) => step.instruction)).toEqual(
+        COULIS_STEPS,
+      );
+    });
+
+    it.each([
+      ["no ingredient heading", RASPBERRY_COULIS.replace("Items\n", "")],
+      [
+        "no headings at all",
+        RASPBERRY_COULIS.replace("Items\n", "").replace("Instructions \n", ""),
+      ],
+      [
+        "unknown headings for both",
+        RASPBERRY_COULIS.replace("Items", "Stuff").replace(
+          "Instructions ",
+          "The steps",
+        ),
+      ],
+      [
+        "a list that runs into the steps",
+        RASPBERRY_COULIS.replace("Items", "Ingredients").replace(
+          "Instructions \n",
+          "",
+        ),
+      ],
+      [
+        "a colon after the heading",
+        RASPBERRY_COULIS.replace("Items", "Items:"),
+      ],
+    ])("finds both lists with %s", (_label, text) => {
+      expect(namesAndSteps(text)).toEqual({
+        title: "Raspberry Coulie",
+        description: null,
+        ingredients: COULIS_INGREDIENTS,
+        steps: COULIS_STEPS,
+      });
+    });
+
+    it("keeps short unmarked steps apart but joins wrapped lines", () => {
+      expect(
+        namesAndSteps(
+          "Coulis\nItems\n6oz raspberries\n1/4 cup water\nDirections\nBring to boil\nBlend\nStrain the seeds and\nrefrigerate",
+        ),
+      ).toEqual({
+        title: "Coulis",
+        description: null,
+        ingredients: ["raspberries", "water"],
+        steps: ["Bring to boil", "Blend", "Strain the seeds and refrigerate"],
+      });
+    });
+
+    it("doesn't take page clutter after the ingredients for steps", () => {
+      expect(
+        namesAndSteps(
+          "Soup\nIngredients\n1 cup stock\n2 potatoes\nNutrition Values\nper serving\nMore recipes like this\nLoaded Potato Soup\nEnjoy a head start with prepped ingredients Pork Tacos",
+        ),
+      ).toMatchObject({ ingredients: ["stock", "potatoes"], steps: [] });
+    });
+
+    it("finds ingredients listed after the method", () => {
+      expect(
+        namesAndSteps(
+          "Coulis\nMethod\n- Bring to boil\n- Blend\nStuff\n- 6oz raspberries\n- 1/4 cup water",
+        ),
+      ).toMatchObject({
+        ingredients: ["raspberries", "water"],
+        steps: ["Bring to boil", "Blend"],
+      });
+    });
+
+    it("reads numbered lists under unknown headings", () => {
+      expect(
+        namesAndSteps(
+          "Pasta\nGet these\n1. 200g pasta\n2. 1 tbsp oil\nThen do this\n1. Boil the pasta.\n2. Toss with oil.",
+        ),
+      ).toEqual({
+        title: "Pasta",
+        description: null,
+        ingredients: ["pasta", "oil"],
+        steps: ["Boil the pasta.", "Toss with oil."],
+      });
+    });
+
+    it("keeps servings and doesn't take the title for a heading", () => {
+      const { recipe } = parseRecipeText(
+        "Soup\nServes 4\nGet these\n- 2 carrots\n- 1 onion\nInstructions\n- Chop.\n- Simmer.",
+        null,
+      );
+      expect(recipe.title).toBe("Soup");
+      expect(recipe.servings).toBe(4);
+      expect(recipe.ingredients.map((row) => row.name)).toEqual([
+        "carrots",
+        "onion",
+      ]);
+    });
+
+    it("keeps ingredients that open with a cooking word under a real heading", () => {
+      expect(
+        namesAndSteps(
+          "Salad\nIngredients\n- 2 cups lettuce\n- Brown sugar\n- Toast, to serve\nMethod\n- Toss.",
+        ).ingredients,
+      ).toEqual(["lettuce", "Brown sugar", "Toast"]);
+    });
   });
 });

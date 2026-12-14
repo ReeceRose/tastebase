@@ -23,6 +23,7 @@ import {
   matchVideos,
 } from "@/lib/import/step-photos";
 import { parseRecipeText } from "@/lib/import/text-recipe-parser";
+import { pluckVideoLink } from "@/lib/import/text-video-link";
 import { createOperationLogger } from "@/lib/logging/logger";
 import {
   type FetchedPage,
@@ -91,7 +92,8 @@ function importFromParsedText(
   text: string,
   options: TextImportOptions,
 ): RecipeImportResult {
-  const parsed = parseRecipeText(text, options.titleHint);
+  const plucked = pluckVideoLink(text);
+  const parsed = parseRecipeText(plucked.text, options.titleHint);
   const confidence = Math.min(
     adjustForRowQuality(parsed.confidence, parsed.recipe),
     options.baseConfidenceCap,
@@ -108,8 +110,8 @@ function importFromParsedText(
     stepPhotos: [],
     videos: [],
     videoEmbeds: [],
-    tips: [],
-    videoLink: null,
+    tips: parsed.notes.map((text) => ({ text, stepNumber: null })),
+    videoLink: plucked.videoLink,
     warnings: warningsFor(confidence, parsed.recipe),
   };
 }

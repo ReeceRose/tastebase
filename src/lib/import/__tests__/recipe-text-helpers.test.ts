@@ -58,6 +58,21 @@ describe("step details", () => {
     );
   });
 
+  it.each([
+    ["Heat Sous vide to 176F", "176°F"],
+    ["Bake at 350 F until golden.", "350°F"],
+    ["Heat the oil to 180C.", "180°C"],
+    ["Preheat to 350 degrees Fahrenheit.", "350°F"],
+    ["Set the oven to 200 degrees Celsius.", "200°C"],
+  ])("reads %s", (text, temperature) => {
+    expect(extractTemperature(text)).toBe(temperature);
+  });
+
+  it("doesn't read cups as Celsius", () => {
+    expect(extractTemperature("Stir in 10 c water.")).toBeNull();
+    expect(extractTemperature("Add the 2 cups of 35% cream")).toBeNull();
+  });
+
   it("does not guess a unit when none is given", () => {
     expect(extractTemperature("Bake at 200° until set.")).toBe("200°");
   });

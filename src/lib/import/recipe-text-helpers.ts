@@ -91,15 +91,23 @@ export function extractTimeMinutes(text: string): number | null {
   return minutes > 0 ? Math.round(minutes) : null;
 }
 
+const DEGREE_TEMPERATURE =
+  /(\d{2,3})\s*(?:°|º|degrees?)\s*([CF])(?:ahrenheit|elsius)?\b|(\d{2,3})\s*(?:°|º)/i;
+// Without a degree sign only a capital letter counts, so "10 c water" stays
+// ten cups.
+const BARE_TEMPERATURE = /\b(\d{2,3}) ?([CF])\b/;
+
 export function extractTemperature(text: string): string | null {
-  const degreeMatch = text.match(
-    /(\d{2,3})\s*(?:°|º|degrees?)\s*([CF])\b|(\d{2,3})°/i,
-  );
+  const degreeMatch = text.match(DEGREE_TEMPERATURE);
   if (degreeMatch) {
     if (degreeMatch[1] && degreeMatch[2]) {
       return `${degreeMatch[1]}°${degreeMatch[2].toUpperCase()}`;
     }
     return `${degreeMatch[3]}°`;
+  }
+  const bareMatch = text.match(BARE_TEMPERATURE);
+  if (bareMatch) {
+    return `${bareMatch[1]}°${bareMatch[2]}`;
   }
   const heatMatch = text.match(
     /\b(low|medium[- ]low|medium[- ]high|medium|high)\s+heat\b/i,

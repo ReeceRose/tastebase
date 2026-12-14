@@ -19,6 +19,29 @@ import {
   importRecipeFromUrl,
 } from "@/lib/import/import-recipe";
 import { RecipeImportSource } from "@/lib/types/import-types";
+import { mapImportResultToFormData } from "@/lib/utils/recipe-import-mapping";
+
+const POT_DE_CREME = `Pot de Crème
+
+Items
+- 180g dark chocolate (Mild 70% Dark Chocolate Bar)
+- 2 cups whipping cream 
+- 7 egg yolks
+- 1/2 cup sugar
+- 1/2 teaspoon salt
+
+Instructions 
+- Heat Sous vide to 176F
+- Combine whipping cream and chocolate in saucepan. Cook until melted
+- Add sugar and salt to egg yolks
+- Add egg yolk mixture to chocolate cream mixture
+- Jar and sous vide for 80 minutes
+- Refrigerate
+
+Notes
+Best served the next day
+
+Based on https://www.youtube.com/watch?v=gTgu-myoaeI`;
 
 const TIDY_TEXT = `Pancakes
 Ingredients
@@ -203,6 +226,21 @@ describe("importRecipeFromText", () => {
     expect(result.source).toBe(RecipeImportSource.TEXT_PARSER);
     expect(result.recipe.ingredients).toHaveLength(5);
     expect(result.warnings).toEqual([]);
+  });
+
+  it("brings notes and a video link into the recipe", () => {
+    const result = importRecipeFromText(POT_DE_CREME);
+    const form = mapImportResultToFormData(result);
+
+    expect(result.warnings).toEqual([]);
+    expect(result.recipe.ingredients).toHaveLength(5);
+    expect(result.recipe.instructions[0]).toMatchObject({
+      instruction: "Heat Sous vide to 176F",
+      temperature: "176°F",
+    });
+    expect(result.recipe.instructions.at(-1)?.instruction).toBe("Refrigerate");
+    expect(form.extraNotes).toBe("Best served the next day");
+    expect(form.videoUrl).toBe("https://www.youtube.com/watch?v=gTgu-myoaeI");
   });
 
   it("warns when the parse probably missed something", () => {
