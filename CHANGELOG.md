@@ -4,6 +4,21 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.43 — 2026-12-20
+
+This release fixes photo imports in Docker.
+
+### What's Changed
+
+#### Fixes
+- Importing a recipe from a photo no longer hangs when Tastebase runs in Docker. The text-reading step now works inside the container, so photo imports finish as they should.
+
+### Docker
+
+```bash
+docker pull ghcr.io/reecerose/tastebase:0.1.43
+```
+
 ## v0.1.42 — 2026-12-14
 
 Pasting a recipe as text, or importing one from a photo, now picks up more of what you paste.
