@@ -18,18 +18,48 @@ export interface OcrResult {
   confidence: number;
 }
 
+// The first start downloads the language data, so it gets longer than a read.
+const WORKER_START_TIMEOUT_MS = 90_000;
+const RECOGNIZE_TIMEOUT_MS = 60_000;
+
 let workerPromise: Promise<Worker> | null = null;
+
+// tesseract.js never hears about its worker thread crashing (it listens with
+// `onerror`, which Node's Worker doesn't call), so a broken worker leaves its
+// promises pending forever. Give up after a while instead.
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message: string,
+): Promise<T> {
+  let timer: NodeJS.Timeout | null = null;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) {
+      clearTimeout(timer);
+    }
+  });
+}
 
 function getWorker(): Promise<Worker> {
   if (!workerPromise) {
-    workerPromise = createWorker("eng", OEM.LSTM_ONLY, {
-      cachePath: OCR_CACHE_DIR,
-    }).catch((error) => {
+    workerPromise = withTimeout(
+      createWorker("eng", OEM.LSTM_ONLY, { cachePath: OCR_CACHE_DIR }),
+      WORKER_START_TIMEOUT_MS,
+      "The OCR worker didn't start",
+    ).catch((error) => {
       workerPromise = null;
       throw error;
     });
   }
   return workerPromise;
+}
+
+async function discardWorker(worker: Worker): Promise<void> {
+  workerPromise = null;
+  await worker.terminate().catch(() => undefined);
 }
 
 // Grayscale, auto-rotate from EXIF, stretch contrast and scale to a width
@@ -61,7 +91,14 @@ export async function extractTextFromImage(image: Buffer): Promise<OcrResult> {
   const startTime = Date.now();
   const worker = await getWorker();
   const prepared = await prepareImage(image);
-  const { data } = await worker.recognize(prepared);
+  const { data } = await withTimeout(
+    worker.recognize(prepared),
+    RECOGNIZE_TIMEOUT_MS,
+    "OCR took too long",
+  ).catch(async (error) => {
+    await discardWorker(worker);
+    throw error;
+  });
   const text = cleanOcrText(data.text);
 
   logger.info(

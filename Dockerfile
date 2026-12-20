@@ -33,6 +33,14 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     BETTER_AUTH_URL="http://localhost:3000"
 RUN pnpm build
 
+# tesseract.js runs OCR in a worker thread it starts from a file path, so
+# Next's tracing copies only that entry file and none of what it requires.
+# Copy the package and the worker's dependencies whole.
+RUN cd node_modules/.pnpm && \
+    for pkg in tesseract.js tesseract.js-core wasm-feature-detect bmp-js zlibjs is-url regenerator-runtime idb-keyval; do \
+      cp -a "${pkg}"@* /app/.next/standalone/node_modules/.pnpm/; \
+    done
+
 # Production image - minimal runtime
 FROM node:24-alpine AS runner
 
