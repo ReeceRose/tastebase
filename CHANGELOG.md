@@ -4,6 +4,35 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.44 — 2026-12-24
+
+Shopping, cooking and finding recipes all get easier in this release, especially on a phone.
+
+### What's Changed
+
+#### Features
+- Tick off items as you shop, with a shopping page for each recipe and menu
+- Open the new Browse menu on mobile to reach the rest of the app
+- Find menus by name or dish from the search bar (⌘K)
+- See dinner picks, your next menu and recent household activity on the home page
+- Read a recipe's journal entries and notes in one "From the house" feed, where the recipe's owner can pin a note
+- Rate and record how a dish turned out when you finish cook mode
+
+#### Fixes
+- Fixed broken previews for uploaded images
+- Pages that fail to load now show an error instead of looking empty
+- Tightened access checks on stored photos and videos, so private ones stay private
+
+#### Improvements
+- Reworked cook mode, recipe pages and library filters
+- The recipe editor handles drafts better and warns you about conflicting edits
+- Your database is backed up automatically before an update changes it, keeping the newest five copies
+- Refreshed the setup, deployment and troubleshooting docs
+
+### Docker
+
+`docker pull ghcr.io/reecerose/tastebase:0.1.44`
+
 ## v0.1.43 — 2026-12-20
 
 This release fixes photo imports in Docker.
