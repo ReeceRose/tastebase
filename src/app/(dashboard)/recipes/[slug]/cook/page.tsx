@@ -6,20 +6,28 @@ import { CookModeSkeleton } from "@/components/skeletons/cook-mode-skeleton";
 import { auth } from "@/lib/auth/auth";
 import { getRecipeBySlug } from "@/lib/server-actions/recipe-actions";
 import { MeasurementUnit, TemperatureUnit } from "@/lib/types";
+import type { RecipeView } from "@/lib/types/cook-types";
+import { parseServingsParam, parseUnitsParam } from "@/lib/utils/recipe-view";
 import { resolveSwatch } from "@/lib/utils/swatches";
 
 interface CookPageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{
+    servings?: string | string[];
+    units?: string | string[];
+  }>;
 }
 
 interface CookContentProps {
   slug: string;
+  view: RecipeView;
   measurementSystem: MeasurementUnit;
   temperatureUnit: TemperatureUnit;
 }
 
 async function CookContent({
   slug,
+  view,
   measurementSystem,
   temperatureUnit,
 }: CookContentProps) {
@@ -31,9 +39,11 @@ async function CookContent({
 
   return (
     <CookMode
+      key={result.data.id}
       recipe={result.data}
       swatch={resolveSwatch(result.data.id, result.data.swatch)}
-      measurementSystem={measurementSystem}
+      view={view}
+      measurementSystem={view.units ?? measurementSystem}
       temperatureUnit={temperatureUnit}
     />
   );
@@ -49,7 +59,14 @@ export async function generateMetadata({ params }: CookPageProps) {
   };
 }
 
-export default async function CookPage({ params }: CookPageProps) {
+function single(value: string | string[] | null): string | null {
+  return Array.isArray(value) ? null : value;
+}
+
+export default async function CookPage({
+  params,
+  searchParams,
+}: CookPageProps) {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -59,11 +76,17 @@ export default async function CookPage({ params }: CookPageProps) {
   }
 
   const { slug } = await params;
+  const { servings, units } = await searchParams;
+  const view: RecipeView = {
+    servings: parseServingsParam(single(servings ?? null)),
+    units: parseUnitsParam(single(units ?? null)),
+  };
 
   return (
     <Suspense fallback={<CookModeSkeleton />}>
       <CookContent
         slug={slug}
+        view={view}
         measurementSystem={
           session.user.preferredWeightUnit === MeasurementUnit.METRIC
             ? MeasurementUnit.METRIC

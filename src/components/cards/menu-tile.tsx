@@ -33,11 +33,11 @@ export function MenuTile({ menu }: MenuTileProps) {
         )}
       />
       <div className="relative flex flex-1 flex-col">
-        <p className="text-meta opacity-85">{formatMenuDate(menu.eventDate)}</p>
+        <p className="text-meta">{formatMenuDate(menu.eventDate)}</p>
         <h3 className="mt-1 text-[19px] leading-[1.05] font-extrabold tracking-[-0.02em] wrap-break-word sm:text-tile">
           {menu.title}
         </h3>
-        <p className="mt-1 text-meta opacity-85">
+        <p className="mt-1 text-meta">
           {dishes}
           {guests}
           {!menu.isOwner && ` · ${menu.ownerName}`}

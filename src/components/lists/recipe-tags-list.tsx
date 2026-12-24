@@ -2,6 +2,7 @@ import Link from "next/link";
 import { TagTile } from "@/components/cards/tag-tile";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
 import { getTagTiles } from "@/lib/server-actions/recipe-tags-actions";
 import type { TagTileData } from "@/lib/types/recipe-types";
 
@@ -35,7 +36,9 @@ function TagGrid({ tags }: TagGridProps) {
 }
 
 export async function RecipeTagsList() {
-  const tags = await getTagTiles();
+  const { tags, error } = await getTagTiles();
+
+  if (error) return <LoadError message={error} />;
 
   if (tags.length === 0) {
     return (

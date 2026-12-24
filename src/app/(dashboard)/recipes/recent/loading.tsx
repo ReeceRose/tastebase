@@ -10,7 +10,7 @@ export default function RecentLoading() {
       hasAction={false}
       hasBackLink={false}
     >
-      <RecipeLibraryResultsSkeleton view={ViewMode.LIST} showCount={false} />
+      <RecipeLibraryResultsSkeleton view={ViewMode.LIST} />
     </TitledPageSkeleton>
   );
 }

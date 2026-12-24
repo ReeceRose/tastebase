@@ -1,11 +1,12 @@
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import Image from "next/image";
 import { Chip } from "@/components/ui/chip";
-import { ChipVariant, EditorSection } from "@/lib/types";
+import { ChipVariant, EditorSection, RecipeImageSize } from "@/lib/types";
 import {
   RECIPE_IMPORT_SOURCE_LABELS,
   type RecipeImportResult,
 } from "@/lib/types/import-types";
+import { recipeImageUrl } from "@/lib/utils/recipe-image-url";
 import { recipeTotalMinutes } from "@/lib/utils/time-formatting";
 
 interface ImportSummaryCardProps {
@@ -36,7 +37,7 @@ export function ImportSummaryCard({
       {image && (
         <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-control bg-muted sm:w-56">
           <Image
-            src={image.url}
+            src={recipeImageUrl(image.url, RecipeImageSize.MEDIUM)}
             alt=""
             fill
             sizes="(min-width: 640px) 224px, 100vw"

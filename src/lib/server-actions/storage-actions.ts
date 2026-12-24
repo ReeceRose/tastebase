@@ -5,9 +5,11 @@ import path from "node:path";
 import { count, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { db } from "@/db";
-import { recipeImages, recipes, storageStats, users } from "@/db/schema";
+import { recipeImages, recipes, storageStats } from "@/db/schema";
 import { auth } from "@/lib/auth/auth";
 import { env } from "@/lib/config/env";
+import { STORAGE_CONFIG } from "@/lib/file-storage";
+import { RECIPE_VIDEOS_DIR } from "@/lib/file-storage/videos";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
 import type { StorageStats } from "@/lib/types/storage-types";
 
@@ -111,30 +113,19 @@ export async function calculateStorageStats(): Promise<
     const [recipeCount] = recipeCountResult;
     const [imageCount] = imageCountResult;
 
-    // Calculate file sizes
-    const uploadsDir = path.join(process.cwd(), "uploads", userId);
-
-    // Ensure uploads directory exists
-    try {
-      await fs.mkdir(uploadsDir, { recursive: true });
-    } catch (error) {
-      logger.warn({ uploadsDir, error }, "Failed to create uploads directory");
-    }
-
-    const imagesSizeBytes = await calculateDirectorySize(uploadsDir);
+    // The database holds everyone's recipes, so the files are counted for the
+    // whole instance too
+    const [photoBytes, videoBytes] = await Promise.all([
+      calculateDirectorySize(STORAGE_CONFIG.recipeImagesDir),
+      calculateDirectorySize(RECIPE_VIDEOS_DIR),
+    ]);
+    const imagesSizeBytes = photoBytes + videoBytes;
     const databaseSizeBytes = await getDatabaseSize();
 
     // Convert to MB
     const imagesSizeMB = imagesSizeBytes / (1024 * 1024);
     const databaseSizeMB = databaseSizeBytes / (1024 * 1024);
     const totalSizeMB = imagesSizeMB + databaseSizeMB;
-
-    // Get user's storage limit (default 10GB)
-    const [_user] = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1);
 
     // Safely extract counts with fallbacks
     const totalRecipes = recipeCount?.count || 0;

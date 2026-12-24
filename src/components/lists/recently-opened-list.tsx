@@ -2,6 +2,7 @@ import Link from "next/link";
 import { RecipeRowList } from "@/components/lists/recipe-row-list";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
 import { getRecentlyOpened } from "@/lib/server-actions/home-actions";
 
 interface RecentlyOpenedListProps {
@@ -11,7 +12,9 @@ interface RecentlyOpenedListProps {
 export async function RecentlyOpenedList({
   currentUserId,
 }: RecentlyOpenedListProps) {
-  const recipes = await getRecentlyOpened(50);
+  const { recipes, error } = await getRecentlyOpened(50);
+
+  if (error) return <LoadError message={error} />;
 
   if (recipes.length === 0) {
     return (

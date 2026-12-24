@@ -7,6 +7,7 @@ import {
   desc,
   eq,
   gte,
+  inArray,
   isNotNull,
   lt,
   lte,
@@ -20,11 +21,13 @@ import { journalEntries, journalPhotos } from "@/db/schema.journal";
 import { recipeCooks } from "@/db/schema.recipes";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
 import {
+  countJournalTotals,
   entriesWithRecipe,
   journalYears,
   loadEntryRecipes,
   loadJournalEntries,
   loadUserCooks,
+  NEWEST_ENTRY_FIRST,
 } from "@/lib/search/journal-entries";
 import { findRecipeSummariesByIds } from "@/lib/search/recipe-summaries";
 import { getAuthenticatedUser } from "@/lib/server-actions/base";
@@ -32,11 +35,12 @@ import { JournalEntryKind, type RecipeSummary } from "@/lib/types";
 import type {
   OnThisDay,
   RecipeHistory,
-  WallPhoto,
+  WallPhotosResult,
   YearReview,
   YearSnapshot,
 } from "@/lib/types/journal-lookback-types";
 import type {
+  JournalEntry,
   JournalEntryRecipe,
   JournalGroup,
 } from "@/lib/types/journal-types";
@@ -44,8 +48,8 @@ import { isNextRedirectError } from "@/lib/utils";
 import {
   cookedHeading,
   dayToTimestamp,
-  JOURNAL_PAGE_SIZE,
   joinTitles,
+  journalPageLimit,
   timestampToDay,
 } from "@/lib/utils/journal";
 import {
@@ -54,13 +58,14 @@ import {
   countByMonth,
   countCooksByDay,
   HIGHLIGHT_COUNT,
+  HIGHLIGHT_MIN_RATING,
   longestStreak,
   OLD_FAVOURITE_GAP_DAYS,
   OLD_FAVOURITE_MIN_COOKS,
   rankCounts,
   sameDayLastMonth,
   TOP_RECIPE_COUNT,
-  WALL_PHOTO_LIMIT,
+  WALL_PHOTO_PAGE_SIZE,
   yearsAgoLabel,
 } from "@/lib/utils/journal-lookback";
 import { getRequestTimeZone } from "@/lib/utils/request-time-zone";
@@ -141,28 +146,64 @@ export async function getOnThisDay(): Promise<OnThisDay> {
   }
 }
 
+// The best-rated cooks, the ones with more photos first
+async function loadHighlights(
+  userId: string,
+  where: SQL,
+): Promise<JournalEntry[]> {
+  const best = await db
+    .select({ id: journalEntries.id })
+    .from(journalEntries)
+    .leftJoin(journalPhotos, eq(journalPhotos.entryId, journalEntries.id))
+    .where(
+      and(
+        where,
+        eq(journalEntries.kind, JournalEntryKind.COOKED),
+        gte(journalEntries.rating, HIGHLIGHT_MIN_RATING),
+      ),
+    )
+    .groupBy(journalEntries.id)
+    .orderBy(
+      desc(journalEntries.rating),
+      desc(count(journalPhotos.id)),
+      ...NEWEST_ENTRY_FIRST,
+    )
+    .limit(HIGHLIGHT_COUNT);
+  if (best.length === 0) return [];
+
+  const ids = best.map((row) => row.id);
+  const entries = await loadJournalEntries(
+    userId,
+    inArray(journalEntries.id, ids),
+    ids.length,
+  );
+  return entries.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+}
+
 export async function getYearReview(year: number): Promise<YearReview | null> {
   try {
     const user = await getAuthenticatedUser();
     const zone = await getRequestTimeZone();
     const [from, to] = yearRange(year);
-    const [cooks, firstCooks, entries, years] = await Promise.all([
-      loadUserCooks(user.id, from, to),
-      db
-        .select({
-          recipeId: recipeCooks.recipeId,
-          first: min(recipeCooks.cookedAt),
-        })
-        .from(recipeCooks)
-        .where(eq(recipeCooks.userId, user.id))
-        .groupBy(recipeCooks.recipeId),
-      loadJournalEntries(
-        user.id,
-        and(eq(journalEntries.userId, user.id), entryYearRange(year)) as SQL,
-        JOURNAL_PAGE_SIZE,
-      ),
-      journalYears(user.id, year),
-    ]);
+    const ownEntries = and(
+      eq(journalEntries.userId, user.id),
+      entryYearRange(year),
+    ) as SQL;
+    const [cooks, firstCooks, entryTotals, highlights, years] =
+      await Promise.all([
+        loadUserCooks(user.id, from, to),
+        db
+          .select({
+            recipeId: recipeCooks.recipeId,
+            first: min(recipeCooks.cookedAt),
+          })
+          .from(recipeCooks)
+          .where(eq(recipeCooks.userId, user.id))
+          .groupBy(recipeCooks.recipeId),
+        countJournalTotals(ownEntries),
+        loadHighlights(user.id, ownEntries),
+        journalYears(user.id, year),
+      ]);
 
     const inYear = cooks.filter((cook) =>
       dayKeyIn(cook.cookedAt, zone).startsWith(`${year}-`),
@@ -175,17 +216,6 @@ export async function getYearReview(year: number): Promise<YearReview | null> {
       ranked.slice(0, TOP_RECIPE_COUNT).map(([id]) => id),
     );
     const countById = new Map(ranked);
-    const highlights = entries
-      .filter(
-        (entry) =>
-          entry.kind === JournalEntryKind.COOKED && (entry.rating ?? 0) >= 4,
-      )
-      .sort(
-        (a, b) =>
-          (b.rating ?? 0) - (a.rating ?? 0) ||
-          b.photos.length - a.photos.length,
-      )
-      .slice(0, HIGHLIGHT_COUNT);
 
     return {
       year,
@@ -198,9 +228,7 @@ export async function getYearReview(year: number): Promise<YearReview | null> {
         ).length,
         cookingDays: dayCounts.size,
         longestStreak: longestStreak([...dayCounts.keys()]),
-        photos: entries.reduce((sum, entry) => sum + entry.photos.length, 0),
-        notes: entries.filter((entry) => entry.kind === JournalEntryKind.NOTE)
-          .length,
+        ...entryTotals,
       },
       weeks: buildHeatmap(year, dayCounts),
       busiestDay: Math.max(0, ...dayCounts.values()),
@@ -253,10 +281,13 @@ function wallCaption(
   return title ?? titles ?? "Note";
 }
 
-export async function getJournalPhotos(): Promise<WallPhoto[]> {
+export async function getJournalPhotos(
+  page: number,
+): Promise<WallPhotosResult> {
   try {
+    const limit = journalPageLimit(page, WALL_PHOTO_PAGE_SIZE);
     const user = await getAuthenticatedUser();
-    const rows = await db
+    const found = await db
       .select({
         id: journalPhotos.id,
         filename: journalPhotos.filename,
@@ -269,16 +300,17 @@ export async function getJournalPhotos(): Promise<WallPhoto[]> {
       .innerJoin(journalEntries, eq(journalPhotos.entryId, journalEntries.id))
       .where(eq(journalEntries.userId, user.id))
       .orderBy(
-        desc(journalEntries.happenedAt),
-        desc(journalEntries.createdAt),
+        ...NEWEST_ENTRY_FIRST,
         asc(journalPhotos.sortOrder),
+        asc(journalPhotos.id),
       )
-      .limit(WALL_PHOTO_LIMIT);
+      .limit(limit + 1);
+    const rows = found.slice(0, limit);
 
     const linksByEntry = await loadEntryRecipes(user.id, [
       ...new Set(rows.map((row) => row.entryId)),
     ]);
-    return rows.map((row) => {
+    const photos = rows.map((row) => {
       const links = linksByEntry.get(row.entryId) ?? [];
       return {
         id: row.id,
@@ -288,10 +320,15 @@ export async function getJournalPhotos(): Promise<WallPhoto[]> {
         recipeSlug: links.find((link) => link.slug)?.slug ?? null,
       };
     });
+    return { photos, hasMore: found.length > limit, error: null };
   } catch (error) {
     if (isNextRedirectError(error)) throw error;
     logError(logger, "Failed to load journal photos", error);
-    return [];
+    return {
+      photos: [],
+      hasMore: false,
+      error: "Your photos didn't load. Try again.",
+    };
   }
 }
 

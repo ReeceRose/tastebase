@@ -27,12 +27,7 @@ export default async function RecentPage() {
         Recent
       </h1>
       <Suspense
-        fallback={
-          <RecipeLibraryResultsSkeleton
-            view={ViewMode.LIST}
-            showCount={false}
-          />
-        }
+        fallback={<RecipeLibraryResultsSkeleton view={ViewMode.LIST} />}
       >
         <RecentlyOpenedList currentUserId={session.user.id} />
       </Suspense>

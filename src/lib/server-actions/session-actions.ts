@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/db";
@@ -259,17 +259,17 @@ export async function revokeAllOtherSessions(): Promise<
 
     const userId = session.user.id;
     const currentSessionId = session.session?.id;
+    if (!currentSessionId) {
+      return { success: false, error: "Failed to revoke sessions" };
+    }
 
     logger.info({ userId }, "Revoking all other user sessions");
 
-    // Delete all sessions except current one
-    const result = await db.delete(sessions).where(
-      and(
-        eq(sessions.userId, userId),
-        // Only delete if it's NOT the current session
-        currentSessionId ? eq(sessions.id, currentSessionId) : undefined,
-      ),
-    );
+    const result = await db
+      .delete(sessions)
+      .where(
+        and(eq(sessions.userId, userId), ne(sessions.id, currentSessionId)),
+      );
 
     const revokedCount = result.changes || 0;
 

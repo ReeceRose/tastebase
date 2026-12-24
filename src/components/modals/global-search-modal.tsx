@@ -1,8 +1,21 @@
 "use client";
 
-import { Clock, Loader2, Plus, Search, Settings, Tags, X } from "lucide-react";
+import {
+  BookHeart,
+  Clock,
+  LayoutList,
+  Loader2,
+  Plus,
+  Search,
+  Settings,
+  Tags,
+  UtensilsCrossed,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useId, useRef } from "react";
+import { QUICK_PICKS } from "@/components/navigation/nav-items";
+import { Chip } from "@/components/ui/chip";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +39,9 @@ interface GlobalSearchModalProps {
 
 const QUICK_ACTIONS = [
   { label: "Add a recipe", href: "/recipes/new", icon: Plus },
+  { label: "Menus", href: "/menus", icon: UtensilsCrossed },
+  { label: "Journal", href: "/journal", icon: BookHeart },
+  { label: "Lists", href: "/recipes/lists", icon: LayoutList },
   { label: "Browse tags", href: "/recipes/tags", icon: Tags },
   { label: "Recently opened", href: "/recipes/recent", icon: Clock },
   { label: "Settings", href: "/settings", icon: Settings },
@@ -227,6 +243,22 @@ export function GlobalSearchModal({
                   </ul>
                 </div>
               )}
+              <div className="px-3 lg:hidden">
+                <p className="pb-2 text-caption text-muted-foreground">
+                  Quick picks
+                </p>
+                <ul className="flex flex-wrap gap-2">
+                  {QUICK_PICKS.map((pick) => (
+                    <li key={pick.href}>
+                      <Chip className="min-h-11" asChild>
+                        <Link href={pick.href} onClick={closeOnPlainClick}>
+                          {pick.title}
+                        </Link>
+                      </Chip>
+                    </li>
+                  ))}
+                </ul>
+              </div>
               <div>
                 <p className="px-3 pb-1 text-caption text-muted-foreground">
                   Go to

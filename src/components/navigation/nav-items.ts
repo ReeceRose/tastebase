@@ -59,6 +59,15 @@ export const QUICK_PICKS: QuickPick[] = [
   { title: "Easy wins", href: "/recipes?difficulty=easy" },
 ];
 
+// Pages with a search field of their own.
+export function isLibraryPath(pathname: string): boolean {
+  return (
+    pathname === "/recipes" ||
+    pathname === "/recipes/favourites" ||
+    /^\/recipes\/lists\/[^/]+$/.test(pathname)
+  );
+}
+
 const RESERVED_RECIPE_PATHS = new Set([
   "/recipes/favourites",
   "/recipes/favorites",

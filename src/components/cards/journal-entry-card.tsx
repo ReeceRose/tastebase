@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MemberAvatar } from "@/components/ui/member-avatar";
-import { AvatarSize, JournalEntryKind } from "@/lib/types";
+import { AvatarSize, JournalEntryKind, RecipeImageSize } from "@/lib/types";
 import type {
   JournalEntry,
   JournalEntryRecipe,
@@ -23,6 +23,7 @@ import {
   journalEntryHeading,
   journalRecipeTitles,
 } from "@/lib/utils/journal";
+import { recipeImageUrl } from "@/lib/utils/recipe-image-url";
 
 interface RecipeLinksProps {
   recipes: JournalEntryRecipe[];
@@ -201,7 +202,10 @@ export function JournalEntryCard({
                 )}
               >
                 <Image
-                  src={`/api/recipes/images/${photo.filename}`}
+                  src={recipeImageUrl(
+                    photo.filename,
+                    single ? RecipeImageSize.LARGE : RecipeImageSize.MEDIUM,
+                  )}
                   alt=""
                   fill
                   sizes={single ? "(max-width: 768px) 100vw, 640px" : "220px"}

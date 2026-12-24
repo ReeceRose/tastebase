@@ -1,17 +1,11 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { recipes } from "@/db/schema.recipes";
+import { visibleTo } from "@/lib/search/recipe-summaries";
 import type { LinkedRecipe, RecipeIngredient } from "@/lib/types/recipe-types";
 
 interface LinkableIngredient {
   linkedRecipeId?: string | null;
-}
-
-export function recipeIsVisibleTo(userId: string) {
-  return and(
-    eq(recipes.isArchived, false),
-    or(eq(recipes.userId, userId), eq(recipes.isPublic, true)),
-  );
 }
 
 async function findLinkedRecipes(
@@ -30,7 +24,7 @@ async function findLinkedRecipes(
   const found = await db
     .select({ id: recipes.id, slug: recipes.slug, title: recipes.title })
     .from(recipes)
-    .where(and(inArray(recipes.id, ids), recipeIsVisibleTo(userId)));
+    .where(and(inArray(recipes.id, ids), visibleTo(userId)));
   return new Map(found.map((recipe) => [recipe.id, recipe]));
 }
 

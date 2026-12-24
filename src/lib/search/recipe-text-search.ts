@@ -53,7 +53,7 @@ export function contains(column: AnySQLiteColumn, pattern: string): SQL {
 const ALWAYS = sql`1 = 1`;
 const NEVER = sql`1 = 0`;
 
-function recipeContainsTerm(term: string): SQL {
+function recipeContainsTerm(term: string, viewerId: string): SQL {
   const pattern = likePattern(term);
   const matches = or(
     contains(recipes.title, pattern),
@@ -75,6 +75,7 @@ function recipeContainsTerm(term: string): SQL {
     sql`EXISTS (
       SELECT 1 FROM ${recipeNotes}
       WHERE ${recipeNotes.recipeId} = ${recipes.id}
+      AND (${recipeNotes.isPrivate} = 0 OR ${recipeNotes.userId} = ${viewerId})
       AND ${contains(recipeNotes.content, pattern)}
     )`,
     sql`EXISTS (
@@ -87,10 +88,14 @@ function recipeContainsTerm(term: string): SQL {
   return matches ?? NEVER;
 }
 
-// Every word has to appear somewhere on the recipe, in any order.
-export function recipeMatchesTerms(terms: string[]): SQL | null {
+// Every word has to appear somewhere on the recipe, in any order. Notes marked
+// "Only you" match for their author alone.
+export function recipeMatchesTerms(
+  terms: string[],
+  viewerId: string,
+): SQL | null {
   return terms.length > 0
-    ? (and(...terms.map(recipeContainsTerm)) ?? null)
+    ? (and(...terms.map((term) => recipeContainsTerm(term, viewerId))) ?? null)
     : null;
 }
 

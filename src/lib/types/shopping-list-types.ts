@@ -1,3 +1,5 @@
+import type { MenuPrintTheme } from "@/lib/types";
+
 // One ingredient line from one dish, already scaled to the dish's servings
 export interface ShoppingSource {
   id: string;
@@ -79,4 +81,46 @@ export interface ShoppingRecipe {
   title: string;
   servings: number | null;
   authorName: string;
+}
+
+// A recipe's list on its own page, before scaling
+export interface RecipeShopping {
+  recipe: ShoppingRecipe;
+  data: ShoppingData;
+}
+
+// The parts of a menu its shopping page needs
+export interface ShoppingMenu {
+  id: string;
+  slug: string;
+  title: string;
+  eventDate: string;
+  printTheme: MenuPrintTheme;
+  shoppingEdits: ShoppingListEdits;
+  isOwner: boolean;
+}
+
+export interface MenuShopping {
+  menu: ShoppingMenu;
+  data: ShoppingData;
+}
+
+// Something in the basket. `need` is how much was called for, in units that
+// don't follow the reader's, and `shown` is the amount they saw.
+export interface ShoppingTick {
+  key: string;
+  need: string;
+  shown: string;
+}
+
+export interface TickableRow {
+  row: ShoppingRow;
+  need: string;
+  // The tick from before the amount changed
+  outdated: ShoppingTick | null;
+}
+
+export interface ShoppingProgress {
+  toBuy: TickableRow[];
+  bought: TickableRow[];
 }

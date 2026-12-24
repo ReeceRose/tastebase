@@ -6,8 +6,7 @@ import {
   ShoppingPdfStyle,
 } from "@/lib/types";
 import type { ShoppingPdfChoices } from "@/lib/types/shopping-pdf-types";
-
-const MAX_SERVINGS = 48;
+import { MAX_SCALED_SERVINGS } from "@/lib/utils/recipe-view";
 
 export const shoppingPdfQueryFields = {
   paper: z.enum(PaperSize).default(PaperSize.LETTER),
@@ -27,7 +26,7 @@ export const recipeShoppingPdfQuerySchema = z.object({
     .number()
     .int()
     .min(1)
-    .max(MAX_SERVINGS)
+    .max(MAX_SCALED_SERVINGS)
     .nullable()
     .default(null),
 });

@@ -6,10 +6,12 @@ import {
   CookingPot,
   FileDown,
   MoreHorizontal,
+  Pencil,
   RefreshCw,
   Share2,
   Trash2,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -28,8 +30,10 @@ import { recordRecipeCook } from "@/lib/server-actions/recipe-cook-actions";
 import { KeyboardShortcutAction } from "@/lib/types";
 import type { RecipeCookSummary } from "@/lib/types/recipe-types";
 import { cn } from "@/lib/utils";
+import { copyText } from "@/lib/utils/copy-text";
 import { compareHref } from "@/lib/utils/recipe-compare";
 import { COOK_REPEAT_WINDOW_MS } from "@/lib/utils/recipe-constants";
+import { parseRecipeView, recipeViewHref } from "@/lib/utils/recipe-view";
 
 interface RecipeActionsMenuProps {
   recipeId: string;
@@ -37,6 +41,7 @@ interface RecipeActionsMenuProps {
   title: string;
   hasPhotos: boolean;
   linkedRecipeTitles: string[];
+  canEdit: boolean;
   canDelete: boolean;
   canUpdateFromSource: boolean;
   cooks: RecipeCookSummary;
@@ -59,6 +64,7 @@ export function RecipeActionsMenu({
   title,
   hasPhotos,
   linkedRecipeTitles,
+  canEdit,
   canDelete,
   canUpdateFromSource,
   cooks,
@@ -76,16 +82,23 @@ export function RecipeActionsMenu({
   );
 
   const share = async () => {
-    const url = window.location.href.replace(/\/cook$/, "");
-    try {
-      if (navigator.share) {
+    const { origin, search } = window.location;
+    const { servings } = parseRecipeView(search);
+    const url = `${origin}${recipeViewHref(slug, { servings, units: null })}`;
+    if (navigator.share) {
+      try {
         await navigator.share({ title, url });
         return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
       }
-      await navigator.clipboard.writeText(url);
+    }
+    if (await copyText(url)) {
       toast.success("Link copied");
-    } catch {
-      return;
+    } else {
+      toast.error("Couldn't copy the link. Copy it from the address bar.");
     }
   };
 
@@ -114,6 +127,14 @@ export function RecipeActionsMenu({
           <MoreHorizontal className="size-5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
+          {canEdit && (
+            <DropdownMenuItem asChild className="sm:hidden">
+              <Link href={`/recipes/${slug}/edit`}>
+                <Pencil />
+                Edit recipe
+              </Link>
+            </DropdownMenuItem>
+          )}
           {justCooked ? (
             <DropdownMenuItem disabled>
               <Check />

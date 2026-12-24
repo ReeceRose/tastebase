@@ -30,6 +30,11 @@ export interface JournalEntry {
   photos: JournalPhoto[];
 }
 
+export interface JournalTotals {
+  photos: number;
+  notes: number;
+}
+
 export interface JournalGroup {
   key: string;
   label: string | null;

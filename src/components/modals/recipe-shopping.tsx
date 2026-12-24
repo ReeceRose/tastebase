@@ -1,6 +1,7 @@
 "use client";
 
 import { ShoppingBasket } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { RecipeShoppingDialog } from "@/components/modals/recipe-shopping-dialog";
 import { ShoppingPrintDialog } from "@/components/modals/shopping-print-dialog";
@@ -10,6 +11,7 @@ import {
   recipeShoppingPdfUrl,
   shoppingPdfFilename,
 } from "@/lib/utils/shopping-pdf-url";
+import { recipeShoppingHref } from "@/lib/utils/shopping-url";
 
 interface RecipeShoppingProps {
   slug: string;
@@ -28,12 +30,23 @@ export function RecipeShopping({
 }: RecipeShoppingProps) {
   const [listOpen, setListOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
+  const shoppingHref = recipeShoppingHref(slug, {
+    servings: factor === 1 ? null : servings,
+    units: system,
+  });
 
   return (
     <>
+      <Button variant={ButtonVariant.SECONDARY} className="md:hidden" asChild>
+        <Link href={shoppingHref}>
+          <ShoppingBasket className="size-4" />
+          Shopping list
+        </Link>
+      </Button>
       <Button
         size="sm"
         variant={ButtonVariant.SECONDARY}
+        className="hidden md:inline-flex"
         onClick={() => setListOpen(true)}
       >
         <ShoppingBasket className="size-4" />
@@ -45,6 +58,7 @@ export function RecipeShopping({
         servings={servings}
         factor={factor}
         system={system}
+        shoppingHref={shoppingHref}
         open={listOpen}
         onOpenChange={setListOpen}
         onPrint={() => {

@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   gte,
@@ -18,13 +19,23 @@ import {
 } from "@/db/schema.journal";
 import { recipeCooks, recipes } from "@/db/schema.recipes";
 import { visibleTo } from "@/lib/search/recipe-summaries";
+import { JournalEntryKind } from "@/lib/types";
 import type { CookMoment } from "@/lib/types/journal-lookback-types";
 import type {
   JournalEntry,
   JournalEntryRecipe,
   JournalPhoto,
+  JournalTotals,
 } from "@/lib/types/journal-types";
 import { toJournalEntryKind } from "@/lib/utils/journal";
+
+// The id settles entries saved for the same day in the same second, so paging
+// never repeats or skips one.
+export const NEWEST_ENTRY_FIRST: SQL[] = [
+  desc(journalEntries.happenedAt),
+  desc(journalEntries.createdAt),
+  desc(journalEntries.id),
+];
 
 // Recipes for each entry, with current titles where the viewer can see them
 export async function loadEntryRecipes(
@@ -36,6 +47,7 @@ export async function loadEntryRecipes(
   const rows = await db
     .select({
       entryId: journalEntryRecipes.entryId,
+      authorId: journalEntries.userId,
       recipeId: journalEntryRecipes.recipeId,
       recipeTitle: journalEntryRecipes.recipeTitle,
       slug: recipes.slug,
@@ -43,6 +55,10 @@ export async function loadEntryRecipes(
       swatch: recipes.swatch,
     })
     .from(journalEntryRecipes)
+    .innerJoin(
+      journalEntries,
+      eq(journalEntryRecipes.entryId, journalEntries.id),
+    )
     .leftJoin(
       recipes,
       and(eq(journalEntryRecipes.recipeId, recipes.id), visibleTo(userId)),
@@ -51,10 +67,13 @@ export async function loadEntryRecipes(
     .orderBy(asc(journalEntryRecipes.sortOrder));
   for (const row of rows) {
     const list = byEntry.get(row.entryId) ?? [];
+    // The recipe still exists but this person can't see it
+    const hidden =
+      row.recipeId !== null && row.slug === null && row.authorId !== userId;
     list.push({
-      recipeId: row.recipeId,
+      recipeId: hidden ? null : row.recipeId,
       slug: row.slug,
-      title: row.title ?? row.recipeTitle,
+      title: hidden ? "A private recipe" : (row.title ?? row.recipeTitle),
       swatch: row.slug ? row.swatch : null,
     });
     byEntry.set(row.entryId, list);
@@ -83,7 +102,7 @@ export async function loadJournalEntries(
     .from(journalEntries)
     .innerJoin(users, eq(journalEntries.userId, users.id))
     .where(where)
-    .orderBy(desc(journalEntries.happenedAt), desc(journalEntries.createdAt))
+    .orderBy(...NEWEST_ENTRY_FIRST)
     .limit(limit);
 
   if (rows.length === 0) return [];
@@ -94,7 +113,7 @@ export async function loadJournalEntries(
       .select()
       .from(journalPhotos)
       .where(inArray(journalPhotos.entryId, entryIds))
-      .orderBy(asc(journalPhotos.sortOrder)),
+      .orderBy(asc(journalPhotos.sortOrder), asc(journalPhotos.id)),
     loadEntryRecipes(userId, entryIds),
   ]);
   const photosByEntry = new Map<string, JournalPhoto[]>();
@@ -117,6 +136,22 @@ export async function loadJournalEntries(
     happenedAt: entry.happenedAt,
     photos: photosByEntry.get(entry.id) ?? [],
   }));
+}
+
+// Counted in the database, so totals cover every entry however many there are
+export async function countJournalTotals(where: SQL): Promise<JournalTotals> {
+  const [[notes], [photos]] = await Promise.all([
+    db
+      .select({ value: count() })
+      .from(journalEntries)
+      .where(and(where, eq(journalEntries.kind, JournalEntryKind.NOTE))),
+    db
+      .select({ value: count() })
+      .from(journalPhotos)
+      .innerJoin(journalEntries, eq(journalPhotos.entryId, journalEntries.id))
+      .where(where),
+  ]);
+  return { notes: notes?.value ?? 0, photos: photos?.value ?? 0 };
 }
 
 export async function loadUserCooks(

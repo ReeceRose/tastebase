@@ -91,6 +91,7 @@ describe("editorValuesFromRecipe", () => {
       createdAt: date,
       updatedAt: date,
       author: { id: "u1", name: "Sam" },
+      averageRating: null,
       ingredients: [],
       instructions: [
         {

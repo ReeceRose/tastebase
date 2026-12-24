@@ -159,7 +159,7 @@ describe("compareFacts", () => {
           prepTimeMinutes: 10,
           cookTimeMinutes: 20,
         }),
-        cooks: { count: 2, lastCookedAt: null, lastCookedBy: null },
+        cooks: { count: 2, people: 1, lastCookedAt: null, lastCookedBy: null },
         averageRating: null,
       },
       {
@@ -171,7 +171,7 @@ describe("compareFacts", () => {
           ],
           { prepTimeMinutes: 5, cookTimeMinutes: 40 },
         ),
-        cooks: { count: 0, lastCookedAt: null, lastCookedBy: null },
+        cooks: { count: 0, people: 0, lastCookedAt: null, lastCookedBy: null },
         averageRating: null,
       },
     ];

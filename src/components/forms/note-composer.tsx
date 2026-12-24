@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   addRecipeNote,
   updateRecipeNote,
-} from "@/lib/server-actions/recipe-actions";
+} from "@/lib/server-actions/recipe-note-actions";
 import { ButtonVariant, ComponentSize } from "@/lib/types";
 import type { RecipeNote } from "@/lib/types/recipe-types";
 
@@ -47,10 +47,17 @@ export function NoteComposer({ recipeId, note, onDone }: NoteComposerProps) {
         rating,
         isPrivate: onlyMe,
       };
-      const result = note
-        ? await updateRecipeNote({ ...payload, id: note.id })
-        : await addRecipeNote(payload);
+      const request = note
+        ? updateRecipeNote({ ...payload, id: note.id })
+        : addRecipeNote(payload);
+      const result = await request.catch(() => null);
 
+      if (!result) {
+        setError(
+          "Couldn't reach Tastebase. Check your connection and try again.",
+        );
+        return;
+      }
       if (!result.success) {
         setError(result.error || "That note didn't save. Try again.");
         return;

@@ -165,10 +165,7 @@ export function linkedRecipesOf(
   return [...linked.values()];
 }
 
+// Worked out for the reader when the recipe loads: see averageRatingFor
 export function averageRating(recipe: RecipeWithRelations): number | null {
-  const rated = recipe.notes.filter((note) => note.rating !== null);
-  if (rated.length === 0) return null;
-  return (
-    rated.reduce((sum, note) => sum + (note.rating ?? 0), 0) / rated.length
-  );
+  return recipe.averageRating;
 }

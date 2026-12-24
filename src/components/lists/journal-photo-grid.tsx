@@ -3,7 +3,9 @@
 import Image from "next/image";
 import { useState } from "react";
 import { PhotoLightbox } from "@/components/modals/photo-lightbox";
+import { RecipeImageSize } from "@/lib/types";
 import type { WallMonth } from "@/lib/types/journal-lookback-types";
+import { recipeImageUrl } from "@/lib/utils/recipe-image-url";
 
 interface JournalPhotoGridProps {
   months: WallMonth[];
@@ -47,7 +49,10 @@ export function JournalPhotoGrid({ months }: JournalPhotoGridProps) {
                     className="relative block aspect-square w-full overflow-hidden rounded-control bg-muted outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                   >
                     <Image
-                      src={`/api/recipes/images/${photo.filename}`}
+                      src={recipeImageUrl(
+                        photo.filename,
+                        RecipeImageSize.SMALL,
+                      )}
                       alt=""
                       fill
                       sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, 200px"

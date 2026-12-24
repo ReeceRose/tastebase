@@ -4,9 +4,11 @@ import Image from "next/image";
 import { useState } from "react";
 import { PhotoLightbox } from "@/components/modals/photo-lightbox";
 import { CircleMotif } from "@/components/ui/circle-motif";
+import { RecipeImageSize } from "@/lib/types";
 import type { CompareColumn } from "@/lib/types/recipe-compare-types";
 import type { RecipeImage } from "@/lib/types/recipe-types";
 import { cn } from "@/lib/utils";
+import { recipeImageUrl } from "@/lib/utils/recipe-image-url";
 import { swatchClasses } from "@/lib/utils/swatches";
 
 const THUMBNAIL_LIMIT = 4;
@@ -52,7 +54,7 @@ export function CompareRecipePhotos({
         className="relative block h-40 w-full overflow-hidden rounded-tile sm:h-48 xl:h-56 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
       >
         <Image
-          src={`/api/recipes/images/${main.filename}`}
+          src={recipeImageUrl(main.filename, RecipeImageSize.MEDIUM)}
           alt={main.altText || ""}
           fill
           sizes="(min-width: 1024px) 30vw, 60vw"
@@ -74,7 +76,10 @@ export function CompareRecipePhotos({
                 className="relative block size-12 overflow-hidden rounded-control outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
               >
                 <Image
-                  src={`/api/recipes/images/${image.filename}`}
+                  src={recipeImageUrl(
+                    image.filename,
+                    RecipeImageSize.THUMBNAIL,
+                  )}
                   alt=""
                   fill
                   sizes="48px"

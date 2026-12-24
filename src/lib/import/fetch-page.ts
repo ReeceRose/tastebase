@@ -1,5 +1,7 @@
+import { type LookupAddress, lookup as lookupWithCallback } from "node:dns";
 import { lookup } from "node:dns/promises";
-import { BlockList, isIP } from "node:net";
+import { BlockList, isIP, type LookupFunction } from "node:net";
+import { Agent, fetch as fetchWith, type Response } from "undici";
 import { MAX_VIDEO_BYTES, MAX_VIDEO_LABEL } from "@/lib/config/video-limits";
 import type { FetchedPage } from "@/lib/types/import-types";
 
@@ -36,6 +38,9 @@ for (const [network, prefix] of [
 for (const [network, prefix] of [
   ["::", 128],
   ["::1", 128],
+  ["64:ff9b::", 96],
+  ["64:ff9b:1::", 48],
+  ["2002::", 16],
   ["fc00::", 7],
   ["fe80::", 10],
   ["ff00::", 8],
@@ -91,6 +96,33 @@ async function assertPublicHost(url: URL): Promise<void> {
   }
 }
 
+// Checks the address the connection is about to use. A hostname can answer
+// with a public address when it's checked and a private one a moment later.
+export const lookupPublic: LookupFunction = (hostname, options, callback) => {
+  lookupWithCallback(
+    hostname,
+    { ...options, all: true },
+    (error, addresses: LookupAddress[]) => {
+      if (error) {
+        callback(error, "", 0);
+        return;
+      }
+      const [first] = addresses;
+      if (
+        !first ||
+        addresses.some((entry) => isBlockedAddress(entry.address))
+      ) {
+        callback(new Error("Blocked a private network address"), "", 0);
+        return;
+      }
+      if (options.all) callback(null, addresses);
+      else callback(null, first.address, first.family);
+    },
+  );
+};
+
+const publicOnly = new Agent({ connect: { lookup: lookupPublic } });
+
 async function readLimitedBytes(
   response: Response,
   maxBytes: number,
@@ -139,13 +171,15 @@ async function fetchPublic(
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
     await assertPublicHost(url);
 
-    const response = await fetch(url, {
+    const response = await fetchWith(url, {
+      dispatcher: publicOnly,
       redirect: "manual",
       signal,
       headers: { "User-Agent": USER_AGENT, Accept: accept },
     });
 
     if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel().catch(() => undefined);
       const location = response.headers.get("location");
       if (!location) {
         throw new PageFetchError("The page redirected without a destination");
@@ -233,5 +267,5 @@ export async function fetchRecipeVideo(
     await response.body.cancel().catch(() => undefined);
     throw new PageFetchError(`The video is larger than ${MAX_VIDEO_LABEL}`);
   }
-  return response.body;
+  return response.body as ReadableStream<Uint8Array>;
 }

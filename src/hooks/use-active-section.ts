@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-const ACTIVATION_OFFSET = 160;
+// How far below its resting place a section can be and still be the current one.
+const ACTIVATION_SLACK = 48;
 
 export function useActiveSection<T extends string>(ids: T[]): T | null {
   const [active, setActive] = useState<T | null>(ids[0] ?? null);
@@ -24,9 +25,12 @@ export function useActiveSection<T extends string>(ids: T[]): T | null {
       let current = sectionIds[0] ?? null;
       for (const id of sectionIds) {
         const element = document.getElementById(id);
+        if (!element) continue;
+        const restingTop =
+          parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
         if (
-          element &&
-          element.getBoundingClientRect().top <= ACTIVATION_OFFSET
+          element.getBoundingClientRect().top <=
+          restingTop + ACTIVATION_SLACK
         ) {
           current = id;
         }

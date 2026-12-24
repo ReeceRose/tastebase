@@ -5,6 +5,16 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { MenuDishDialog } from "@/components/modals/menu-dish-dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -29,6 +39,7 @@ import {
   MENU_COURSE_LABELS,
   MENU_COURSE_ORDER,
 } from "@/lib/utils/menus";
+import { recipeViewHref } from "@/lib/utils/recipe-view";
 import { swatchClasses } from "@/lib/utils/swatches";
 
 interface MenuCoursesProps {
@@ -78,13 +89,13 @@ interface DishRowProps {
 
 function DishRow({ dish, canEdit, onEdit }: DishRowProps) {
   const classes = swatchClasses(dish.swatch);
+  const scaled =
+    dish.servings !== null &&
+    dish.recipeServings !== null &&
+    dish.recipeServings !== dish.servings;
   const servings = [
     dish.servings ? `Serves ${dish.servings}` : null,
-    dish.servings &&
-    dish.recipeServings &&
-    dish.recipeServings !== dish.servings
-      ? `recipe makes ${dish.recipeServings}`
-      : null,
+    scaled ? `recipe makes ${dish.recipeServings}` : null,
   ].filter(Boolean);
 
   return (
@@ -96,7 +107,10 @@ function DishRow({ dish, canEdit, onEdit }: DishRowProps) {
       <div className="min-w-0 flex-1">
         {dish.recipeSlug ? (
           <Link
-            href={`/recipes/${dish.recipeSlug}`}
+            href={recipeViewHref(dish.recipeSlug, {
+              servings: scaled ? dish.servings : null,
+              units: null,
+            })}
             className="font-semibold underline-offset-4 hover:underline"
           >
             {dish.title}
@@ -131,6 +145,8 @@ function DishRow({ dish, canEdit, onEdit }: DishRowProps) {
 
 export function MenuCourses({ menu }: MenuCoursesProps) {
   const [editor, setEditor] = useState<DishEditor | null>(null);
+  const [removing, setRemoving] = useState<MenuCourse | null>(null);
+  const [removeOpen, setRemoveOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const used = new Set(menu.courses.map((course) => course.kind));
   const available = MENU_COURSE_ORDER.filter((kind) => !used.has(kind));
@@ -140,6 +156,15 @@ export function MenuCourses({ menu }: MenuCoursesProps) {
       const result = await action();
       if (!result.success) toast.error(result.error);
     });
+
+  const removeCourse = (course: MenuCourse) => {
+    if (course.dishes.length === 0) {
+      run(() => removeMenuCourse(course.id));
+      return;
+    }
+    setRemoving(course);
+    setRemoveOpen(true);
+  };
 
   const addCourse =
     menu.isOwner && available.length > 0 ? (
@@ -193,7 +218,7 @@ export function MenuCourses({ menu }: MenuCoursesProps) {
                       size="icon-sm"
                       aria-label={`Remove ${courseLabel(course)}`}
                       disabled={isPending}
-                      onClick={() => run(() => removeMenuCourse(course.id))}
+                      onClick={() => removeCourse(course)}
                     >
                       <Trash2 className="size-4" />
                     </Button>
@@ -240,6 +265,32 @@ export function MenuCourses({ menu }: MenuCoursesProps) {
           dish={editor?.dish ?? null}
           guestCount={menu.guestCount}
         />
+      )}
+      {removing && (
+        <AlertDialog open={removeOpen} onOpenChange={setRemoveOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Remove {courseLabel(removing)}?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {removing.dishes.length === 1
+                  ? "Its dish comes off the menu too."
+                  : `Its ${removing.dishes.length} dishes come off the menu too.`}{" "}
+                The recipes stay in your collection.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep it</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => run(() => removeMenuCourse(removing.id))}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                Remove course
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
     </Panel>
   );

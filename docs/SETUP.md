@@ -55,16 +55,10 @@ If you want to modify the code or contribute:
    # Database (Local SQLite file)
    DATABASE_URL="tastebase.db"
    
-   # App Configuration
-   
    # Authentication
    BETTER_AUTH_SECRET="your-super-secret-key-at-least-32-chars-long"
    BETTER_AUTH_URL="http://localhost:3000"
    BETTER_AUTH_TELEMETRY=0
-   
-   # File Storage
-   UPLOAD_DIR="./uploads"
-   MAX_FILE_SIZE="10485760"
    ```
 
 3. **Fix better-sqlite3 (if needed)**
@@ -102,6 +96,9 @@ pnpm run db:studio
 
 # Seed development data
 pnpm run db:seed
+
+# Copy the database into backups/ (safe while the server is running)
+pnpm run db:backup
 ```
 
 Seeding adds an example household (julia@, marco@ and sarah@example.com, password `tastebase-demo`) with a handful of recipes adapted from Serious Eats. It is safe to re-run: it only replaces `@example.com` members and their recipes, so your own account and recipes are left alone.
@@ -122,88 +119,13 @@ pnpm run test
 pnpm run test:watch
 ```
 
-### Codebase Health Monitoring
-
-```bash
-# Run all health checks
-pnpm run health-check
-
-# Quick critical checks only
-pnpm run health-check:quick
-
-# Find unused code
-pnpm run unused-code
-
-# Check for large files
-pnpm run large-files
-
-# Analyze import issues
-pnpm run import-issues
-```
-
 ## Project Structure
 
-```
-tastebase/
-├── src/
-│   ├── app/                 # Next.js App Router pages
-│   │   ├── (dashboard)/     # Protected dashboard pages
-│   │   └── (public)/        # Public pages (auth, landing)
-│   ├── components/          # Shared UI components
-│   │   ├── ui/             # ShadCN base components
-│   │   └── dashboard/      # Dashboard layout components
-│   ├── features/           # Feature-based architecture
-│   │   ├── dashboard/      # Dashboard functionality
-│   │   ├── profile/        # User profile management
-│   │   ├── settings/       # App settings
-│   │   └── recipes/        # Recipe management (to be implemented)
-│   ├── db/                 # Database configuration
-│   │   ├── schema.ts       # Main schema export
-│   │   ├── schema.base.ts  # Base user schema
-│   │   ├── schema.recipes.ts # Recipe schema
-│   │   ├── index.ts        # Database connection
-│   │   └── migrate.ts      # Migration runner
-│   ├── lib/               # Shared utilities
-│   └── proxy.ts           # Route protection
-├── docs/                  # Documentation
-├── scripts/              # Development and maintenance scripts
-└── public/               # Static assets
-```
+[architecture.md](./architecture.md) shows where everything lives and where new code goes.
 
-## Key Features
+## Accounts
 
-### Recipe Management (Phase 1+)
-- Create and edit recipes with ingredients, instructions, and notes
-- Upload and manage recipe images
-- Organize recipes with tags and categories
-- Search recipes by name, ingredients, or tags
-
-### User Profile
-- Manage personal information and preferences
-- Track cooking activity and favorite recipes
-- Customize app settings and preferences
-
-### Dashboard
-- View recent recipes and cooking activity
-- Quick access to frequently used recipes
-- Recipe statistics and insights
-
-## Database Schema
-
-The application uses a modular database schema:
-
-- **Base Schema** (`schema.base.ts`): User authentication and core data
-- **Recipe Schema** (`schema.recipes.ts`): Recipe data, ingredients, instructions
-- **Future Schemas**: Collections, meal planning, shopping lists
-
-## Authentication
-
-Tastebase uses BetterAuth for simple email/password authentication:
-
-- Single-user focused (no organizations or teams)
-- Secure session management
-- Password reset functionality
-- Remember me option
+Tastebase uses BetterAuth with email and password. Everyone signs in to the same instance; each recipe is either shared with the house or private to its author. Set `ALLOW_SIGN_UPS=false` once everyone has an account.
 
 ## File Storage
 
@@ -226,7 +148,7 @@ See [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) for common issues and solutions.
 
 1. Create a feature branch
 2. Make your changes following the existing code style
-3. Run `pnpm run health-check` to ensure code quality
+3. Run `pnpm run lint:check`, `pnpm run type-check` and `pnpm run test`
 4. Test your changes thoroughly
 5. Submit a pull request
 
@@ -234,4 +156,3 @@ See [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) for common issues and solutions.
 
 - Check the [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) guide
 - Review the [CLAUDE.md](../CLAUDE.md) file for development guidance
-- Use `pnpm run health-check` to diagnose common issues

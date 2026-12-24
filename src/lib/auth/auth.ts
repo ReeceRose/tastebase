@@ -1,7 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
-import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
   accounts,
@@ -9,8 +8,16 @@ import {
   users,
   verificationTokens,
 } from "@/db/schema.base";
-import { journalEntries, journalPhotos } from "@/db/schema.journal";
-import { recipeImages, recipes, recipeVideos } from "@/db/schema.recipes";
+import {
+  deleteAccountFiles,
+  rememberAccountFiles,
+} from "@/lib/auth/account-files";
+import {
+  clearFailedSignIns,
+  isSignInLocked,
+  recordFailedSignIn,
+  SIGN_IN_LOCKED_MESSAGE,
+} from "@/lib/auth/sign-in-throttle";
 import {
   areSignUpsOpen,
   SIGN_UPS_CLOSED_MESSAGE,
@@ -46,6 +53,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,
+    revokeSessionsOnPasswordReset: true,
     requireEmailVerification: false, // Simplified for single-user recipe app
     sendResetPassword: async ({ user, url }) => {
       // For single-user local deployment, log the reset link instead of sending email
@@ -91,43 +99,10 @@ export const auth = betterAuth({
     deleteUser: {
       enabled: true,
       beforeDelete: async (user) => {
-        const [recipePhotos, entryPhotos, videos] = await Promise.all([
-          db
-            .select({ filename: recipeImages.filename })
-            .from(recipeImages)
-            .innerJoin(recipes, eq(recipeImages.recipeId, recipes.id))
-            .where(eq(recipes.userId, user.id)),
-          db
-            .select({ filename: journalPhotos.filename })
-            .from(journalPhotos)
-            .innerJoin(
-              journalEntries,
-              eq(journalPhotos.entryId, journalEntries.id),
-            )
-            .where(eq(journalEntries.userId, user.id)),
-          db
-            .select({ filename: recipeVideos.filename })
-            .from(recipeVideos)
-            .innerJoin(recipes, eq(recipeVideos.recipeId, recipes.id))
-            .where(eq(recipes.userId, user.id)),
-        ]);
-        const images = [...recipePhotos, ...entryPhotos];
-        const { deleteRecipeImage } = await import("@/lib/file-storage");
-        const { deleteRecipeVideo } = await import("@/lib/file-storage/videos");
-        await Promise.all([
-          ...images.map((image) =>
-            deleteRecipeImage(image.filename).catch(() => false),
-          ),
-          ...videos.flatMap((video) =>
-            video.filename
-              ? [deleteRecipeVideo(video.filename).catch(() => false)]
-              : [],
-          ),
-        ]);
-        logger.info(
-          { userId: user.id, imageCount: images.length },
-          "Deleting account and recipe photos",
-        );
+        await rememberAccountFiles(user.id);
+      },
+      afterDelete: async (user) => {
+        await deleteAccountFiles(user.id);
       },
     },
   },
@@ -136,6 +111,17 @@ export const auth = betterAuth({
       if (ctx.path === "/sign-up/email" && !(await areSignUpsOpen())) {
         throw new APIError("FORBIDDEN", { message: SIGN_UPS_CLOSED_MESSAGE });
       }
+      if (ctx.path === "/sign-in/email" && isSignInLocked(ctx.body?.email)) {
+        throw new APIError("TOO_MANY_REQUESTS", {
+          message: SIGN_IN_LOCKED_MESSAGE,
+        });
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/email") return;
+      const { returned } = ctx.context;
+      if (!(returned instanceof APIError)) clearFailedSignIns(ctx.body?.email);
+      else if (returned.statusCode === 401) recordFailedSignIn(ctx.body?.email);
     }),
   },
   secret: env.BETTER_AUTH_SECRET,

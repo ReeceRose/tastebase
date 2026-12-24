@@ -147,7 +147,7 @@ tastebase/
 │   ├── hooks/                 # React hooks
 │   └── proxy.ts               # Route protection
 ├── extensions/                # "Save to Tastebase" browser extension
-├── scripts/                   # Release script and codebase health checks
+├── scripts/                   # Release, database and import survey scripts
 ├── docs/                      # Documentation
 └── public/                    # Static assets
 ```
@@ -177,6 +177,7 @@ pnpm db:generate        # Generate migration from schema changes
 pnpm db:migrate         # Run pending migrations
 pnpm db:seed            # Seed development data
 pnpm db:studio          # Open Drizzle Studio
+pnpm db:backup          # Copy the dev database into backups/
 
 # Testing
 pnpm test               # Run unit tests
@@ -184,7 +185,8 @@ pnpm test:coverage      # Run tests with coverage
 pnpm test:watch         # Run tests in watch mode
 
 # Code Quality
-pnpm lint               # Run linting
+pnpm lint               # Lint and format, fixing what it can
+pnpm lint:check         # Lint without changes, as CI does
 pnpm type-check         # Run TypeScript checks
 
 # Docker
@@ -222,7 +224,7 @@ docker build -t tastebase . # Build the image from source
 ### Cooking Journal
 - **Entries** - Things you made (with recipes, photos, date and rating) and notes, with or without a recipe
 - **Sharing** - Entries are shared with the house unless marked "only me"
-- **Cook log** - Each recipe page shows when it was made and by whom
+- **From the house** - Each recipe page shows who made it and when, together with everyone's notes. The recipe's owner can pin one
 - **Look back** - On this day, a review of each year and month, a cooking calendar, most-made recipes, old favourites and a photo wall
 
 ### Search & Organization
@@ -235,7 +237,7 @@ docker build -t tastebase . # Build the image from source
 
 ### User Experience
 - **Recipe tiles** - Every recipe gets a colour, so the collection is easy to scan even without photos
-- **Recipe page** - Ingredients with tick-offs and scaling, numbered steps with their photos and videos, notes from the house and a cook log
+- **Recipe page** - Ingredients with tick-offs and scaling, numbered steps with their photos and videos, and one feed of cooks and notes from the house
 - **Cook mode** - One step at a time with timers, step photos and videos
 - **Dark/Light Mode** - Theme switching for comfortable cooking
 - **Responsive Design** - Works perfectly on desktop and mobile
@@ -244,10 +246,12 @@ docker build -t tastebase . # Build the image from source
 
 The database uses a modular schema approach with SQLite:
 
-- `db/schema.base.ts` - Base user schema (BetterAuth integration)
-- `db/schema.recipes.ts` - Recipe management tables
-- `db/schema.journal.ts` - Cooking journal tables
-- `db/schema.ts` - Main export combining all schemas
+- `src/db/schema.base.ts` - Base user schema (BetterAuth integration)
+- `src/db/schema.recipes.ts` - Recipe management tables
+- `src/db/schema.journal.ts` - Cooking journal tables
+- `src/db/schema.menus.ts` - Menus, courses, dishes and prep tasks
+- `src/db/schema.storage.ts` - Storage statistics
+- `src/db/schema.ts` - Main export combining all schemas
 
 ### Current Tables
 
@@ -258,11 +262,11 @@ The database uses a modular schema approach with SQLite:
 
 **Recipes** (`schema.recipes.ts`):
 - `recipes` - Main recipe data (title, description, times, etc.)
-- `ingredients` - Recipe ingredients with quantities and units
-- `steps` - Step-by-step cooking instructions
-- `tags` - Recipe categorization tags
-- `notes` - User notes and cooking tips
-- `images` - Recipe image metadata, file paths and photo tags
+- `recipe_ingredients` - Recipe ingredients with quantities and units
+- `recipe_instructions` - Step-by-step cooking instructions
+- `recipe_tags`, `recipe_tag_relations` - Recipe categorization tags
+- `recipe_notes` - User notes and cooking tips
+- `recipe_images` - Recipe image metadata, file paths and photo tags
 - `recipe_videos` - Imported and uploaded videos, and the steps they're tagged to
 - `recipe_collections`, `recipe_collection_items` - Private recipe lists
 - `recipe_favorites`, `recipe_views` - Favourites and recently opened recipes
@@ -318,7 +322,7 @@ Follow this systematic approach for consistent feature development:
 ### 2. Database Schema
 ```bash
 # Create feature-specific schema
-touch db/schema.<feature-name>.ts
+touch src/db/schema.<feature-name>.ts
 
 # Add tables using Drizzle syntax
 export const myFeatureTable = sqliteTable("my_feature", {
@@ -328,7 +332,7 @@ export const myFeatureTable = sqliteTable("my_feature", {
 });
 
 # Export in main schema file
-# Add to db/schema.ts: export * from './schema.<feature-name>';
+# Add to src/db/schema.ts: export * from "@/db/schema.<feature-name>";
 ```
 
 ### 3. Generate and Apply Migration
@@ -370,7 +374,7 @@ export async function createMyFeature(data: FormData) {
 
 ### 7. Add Routes and Navigation
 ```typescript
-// src/app/<feature>/page.tsx
+// src/app/(dashboard)/<feature>/page.tsx
 import { Suspense } from "react";
 import { MyFeatureList } from "@/components/lists/my-feature-list";
 import { MyFeatureSkeleton } from "@/components/skeletons/my-feature-skeleton";
@@ -394,9 +398,7 @@ Add your feature to the main layout navigation or create appropriate navigation 
 ```
 
 ### 10. Documentation
-Update relevant documentation files:
-- Add to `docs/features.md` if it's a major feature
-- Update API documentation if exposing new endpoints
+Update this README and anything in `docs/` the change affects.
 
 ## 🤝 Contributing
 

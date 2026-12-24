@@ -6,6 +6,7 @@ import { SavedRecipeNotice } from "@/components/cards/saved-recipe-notice";
 import { AddRecipeStart } from "@/components/forms/add-recipe-start";
 import { RecipeEditor } from "@/components/forms/recipe-editor/recipe-editor";
 import { RecipeImportProgress } from "@/components/skeletons/recipe-import-progress";
+import { Button } from "@/components/ui/button";
 import { useExtensionPageImport } from "@/hooks/use-extension-page-import";
 import {
   findSavedRecipeAction,
@@ -42,6 +43,12 @@ interface RecipeCreationWorkflowProps {
 
 const EXTENSION_TIMEOUT_ERROR =
   "Nothing arrived from the browser extension. Open the recipe and click Save to Tastebase again.";
+const CONNECTION_LOST =
+  "Couldn't reach Tastebase, so nothing was imported. What you entered is still here. Check your connection, then try again.";
+
+interface LostImport {
+  retry: () => void;
+}
 
 export function RecipeCreationWorkflow({
   userId,
@@ -67,6 +74,8 @@ export function RecipeCreationWorkflow({
   const [initialPhotos, setInitialPhotos] = useState<PendingImage[]>([]);
   const [savedMatch, setSavedMatch] = useState<SavedRecipeMatch | null>(null);
 
+  const [lostImport, setLostImport] = useState<LostImport | null>(null);
+
   const checkAlreadySaved = (sourceUrl: string | null) => {
     setSavedMatch(null);
     if (!sourceUrl) return;
@@ -83,11 +92,18 @@ export function RecipeCreationWorkflow({
     capturedPhotos: PhotoSuggestion[] = [],
   ) => {
     setError(null);
+    setLostImport(null);
     setImportingLabel(label);
     startImport(async () => {
-      const response = await request();
+      const response = await request().catch(() => null);
       setImportingLabel(null);
       setAwaitingImport(false);
+      if (!response) {
+        setLostImport({
+          retry: () => runImport(label, request, capturedPhotos),
+        });
+        return;
+      }
       if (!response.success) {
         setError(response.error);
         return;
@@ -145,6 +161,7 @@ export function RecipeCreationWorkflow({
     setStep(AddRecipeStep.START);
     setResult(null);
     setError(null);
+    setLostImport(null);
     setPhotoSuggestions([]);
     setSavedMatch(null);
     setValues(emptyEditorValues(defaultIsPublic));
@@ -165,33 +182,48 @@ export function RecipeCreationWorkflow({
 
   if (step === AddRecipeStep.START) {
     return (
-      <AddRecipeStart
-        isImporting={isImporting}
-        importingLabel={importingLabel}
-        error={error}
-        initialUrl={sharedUrl ?? ""}
-        onImportUrl={importUrl}
-        onImportText={(text) =>
-          runImport("Reading your recipe…", () =>
-            importRecipeFromTextAction(text),
-          )
-        }
-        onImportImage={(image) => {
-          const formData = new FormData();
-          formData.append("image", image);
-          runImport("Reading the photo…", () =>
-            importRecipeFromImageAction(formData),
-          );
-        }}
-        onWriteManually={() => {
-          setResult(null);
-          setSavedMatch(null);
-          setInitialPhotos([]);
-          setValues(emptyEditorValues(defaultIsPublic));
-          setEditorKey((key) => key + 1);
-          setStep(AddRecipeStep.REVIEW);
-        }}
-      />
+      <div className="space-y-4">
+        {lostImport && (
+          <div
+            role="alert"
+            className="flex max-w-3xl flex-wrap items-center gap-3 rounded-control bg-destructive/10 px-4 py-3 text-destructive"
+          >
+            <p className="min-w-0 flex-1 basis-64">{CONNECTION_LOST}</p>
+            <Button type="button" size="sm" onClick={lostImport.retry}>
+              Try again
+            </Button>
+          </div>
+        )}
+        <AddRecipeStart
+          isImporting={isImporting}
+          importingLabel={importingLabel}
+          error={error}
+          initialUrl={sharedUrl ?? ""}
+          onImportUrl={importUrl}
+          onImportText={(text) =>
+            runImport("Reading your recipe…", () =>
+              importRecipeFromTextAction(text),
+            )
+          }
+          onImportImage={(image) => {
+            const formData = new FormData();
+            formData.append("image", image);
+            runImport("Reading the photo…", () =>
+              importRecipeFromImageAction(formData),
+            );
+          }}
+          onWriteManually={() => {
+            setResult(null);
+            setSavedMatch(null);
+            setLostImport(null);
+            setPhotoSuggestions([]);
+            setInitialPhotos([]);
+            setValues(emptyEditorValues(defaultIsPublic));
+            setEditorKey((key) => key + 1);
+            setStep(AddRecipeStep.REVIEW);
+          }}
+        />
+      </div>
     );
   }
 
@@ -226,6 +258,7 @@ export function RecipeCreationWorkflow({
         videoSuggestions={result?.videos ?? []}
         embedSuggestions={result?.videoEmbeds ?? []}
         onStartOver={startOver}
+        startsUnsaved={result !== null}
       />
     </div>
   );

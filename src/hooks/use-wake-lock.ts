@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { WakeLockStatus } from "@/lib/types";
 
-export function useWakeLock(): boolean {
-  const [active, setActive] = useState(false);
+export function useWakeLock(enabled: boolean): WakeLockStatus {
+  const [status, setStatus] = useState<WakeLockStatus>(WakeLockStatus.PENDING);
 
   useEffect(() => {
-    if (!("wakeLock" in navigator)) return;
+    if (!enabled) return;
+    if (!("wakeLock" in navigator)) {
+      setStatus(WakeLockStatus.UNAVAILABLE);
+      return;
+    }
     let sentinel: WakeLockSentinel | null = null;
     let cancelled = false;
 
@@ -17,10 +22,17 @@ export function useWakeLock(): boolean {
           await sentinel.release();
           return;
         }
-        setActive(true);
-        sentinel.addEventListener("release", () => setActive(false));
+        setStatus(WakeLockStatus.ON);
+        sentinel.addEventListener("release", () => {
+          if (cancelled) return;
+          setStatus(
+            document.visibilityState === "visible"
+              ? WakeLockStatus.UNAVAILABLE
+              : WakeLockStatus.PENDING,
+          );
+        });
       } catch {
-        setActive(false);
+        if (!cancelled) setStatus(WakeLockStatus.UNAVAILABLE);
       }
     };
 
@@ -35,7 +47,7 @@ export function useWakeLock(): boolean {
       document.removeEventListener("visibilitychange", onVisibility);
       void sentinel?.release();
     };
-  }, []);
+  }, [enabled]);
 
-  return active;
+  return status;
 }

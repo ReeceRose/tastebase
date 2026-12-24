@@ -1,12 +1,12 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
-import { users } from "@/db/schema.base";
+import { sessions, users } from "@/db/schema.base";
 import { auth } from "@/lib/auth/auth";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
 
@@ -38,7 +38,7 @@ const updateRecipePreferencesSchema = z.object({
 export async function signUpAction(formData: FormData) {
   const email = formData.get("email") as string;
   const password = formData.get("password") as string;
-  const name = formData.get("name") as string;
+  const name = ((formData.get("name") as string | null) ?? "").trim();
   const preferredTemperatureUnit =
     (formData.get("preferredTemperatureUnit") as string) || "fahrenheit";
   const preferredWeightUnit =
@@ -49,6 +49,10 @@ export async function signUpAction(formData: FormData) {
   if (!email || !password || !name) {
     logger.warn({ email }, "Sign up attempt with missing fields");
     return { error: "Missing required fields" };
+  }
+  const validName = updateProfileSchema.safeParse({ name });
+  if (!validName.success) {
+    return { error: validName.error.issues[0].message };
   }
 
   try {
@@ -168,6 +172,16 @@ export async function updatePassword(formData: FormData) {
       },
       headers: await headers(),
     });
+
+    // Anyone signed in with the old password shouldn't stay signed in
+    await db
+      .delete(sessions)
+      .where(
+        and(
+          eq(sessions.userId, session.user.id),
+          ne(sessions.id, session.session.id),
+        ),
+      );
 
     logger.info({ userId: session.user.id }, "Password updated successfully");
     return { success: true, message: "Password updated successfully" };

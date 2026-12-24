@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { ButtonVariant } from "@/lib/types";
+import { copyText } from "@/lib/utils/copy-text";
 
 interface Address {
   origin: string;
@@ -27,11 +28,10 @@ function CopyText({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyText(text)) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
+    } else {
       toast.error("Couldn't copy. Select the text and copy it instead.");
     }
   };

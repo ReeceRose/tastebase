@@ -8,6 +8,7 @@ import {
   ShoppingBasket,
   Trash2,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -44,6 +45,7 @@ import {
   menuPdfUrl,
 } from "@/lib/utils/menu-pdf-url";
 import { DEFAULT_SHOPPING_PDF_CHOICES } from "@/lib/utils/shopping-pdf-url";
+import { menuShoppingHref } from "@/lib/utils/shopping-url";
 
 interface MenuActionsProps {
   menu: MenuDetail;
@@ -124,8 +126,15 @@ export function MenuActions({ menu, system }: MenuActionsProps) {
           Prep sheet
         </a>
       </Button>
+      <Button variant={ButtonVariant.SECONDARY} className="md:hidden" asChild>
+        <Link href={menuShoppingHref(menu.slug)}>
+          <ShoppingBasket className="size-4" />
+          Shopping list
+        </Link>
+      </Button>
       <Button
         variant={ButtonVariant.SECONDARY}
+        className="hidden md:inline-flex"
         onClick={() => setShoppingOpen(true)}
       >
         <ShoppingBasket className="size-4" />

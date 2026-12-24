@@ -1,8 +1,12 @@
+import { SignUpLink } from "@/components/cards/sign-up-link";
 import { StoragePanel } from "@/components/cards/storage-panel";
 import { KeyboardShortcutsForm } from "@/components/forms/keyboard-shortcuts-form";
 import { SharingPreferenceForm } from "@/components/forms/sharing-preference-form";
 import { MemberAvatar } from "@/components/ui/member-avatar";
-import { getHouseholdOverview } from "@/lib/server-actions/household-actions";
+import {
+  getHouseholdOverview,
+  getSignUpsOpen,
+} from "@/lib/server-actions/household-actions";
 import { getKeyboardShortcutSettings } from "@/lib/server-actions/keyboard-shortcut-actions";
 import { getDefaultRecipeIsPublic } from "@/lib/server-actions/sharing-preference-actions";
 import { getStorageStats } from "@/lib/server-actions/storage-actions";
@@ -16,13 +20,16 @@ interface HouseholdSectionProps {
 export async function HouseholdSection({
   currentUserId,
 }: HouseholdSectionProps) {
-  const members = await getHouseholdOverview();
+  const [members, signUpsOpen] = await Promise.all([
+    getHouseholdOverview(),
+    getSignUpsOpen(),
+  ]);
 
   return (
     <div className="space-y-4">
       <p className="max-w-[60ch] text-muted-foreground">
         Everyone with an account on this Tastebase. They can all see shared
-        recipes and leave notes. New people join by signing up on this server.
+        recipes and leave notes.
       </p>
       <ul className="divide-y-2 divide-background overflow-hidden rounded-tile bg-card">
         {members.map((member) => (
@@ -55,6 +62,13 @@ export async function HouseholdSection({
           </li>
         ))}
       </ul>
+      {signUpsOpen === true && <SignUpLink />}
+      {signUpsOpen === false && (
+        <p className="max-w-[60ch] text-muted-foreground">
+          Sign-ups are closed, so nobody new can join. Whoever runs this
+          Tastebase can open them.
+        </p>
+      )}
     </div>
   );
 }

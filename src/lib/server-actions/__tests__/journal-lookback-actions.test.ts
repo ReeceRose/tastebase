@@ -166,7 +166,7 @@ describe("journal look-back actions", () => {
       fileSize: 1,
       sortOrder: 0,
     });
-    const photos = await getJournalPhotos();
+    const { photos } = await getJournalPhotos(1);
     expect(photos.map((photo) => [photo.caption, photo.recipeSlug])).toEqual([
       ["Made Pizza", "pizza"],
     ]);

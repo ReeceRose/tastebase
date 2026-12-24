@@ -21,15 +21,25 @@ import { formatRelativeDay } from "@/lib/utils/time-formatting";
 interface NoteBubbleProps {
   note: RecipeNoteWithAuthor;
   isOwn: boolean;
-  onEdit: () => void;
-  onDelete: () => void;
+  says: boolean;
+  onEdit: (() => void) | null;
+  onDelete: (() => void) | null;
+  onTogglePin: (() => void) | null;
 }
 
-export function NoteBubble({ note, isOwn, onEdit, onDelete }: NoteBubbleProps) {
+export function NoteBubble({
+  note,
+  isOwn,
+  says,
+  onEdit,
+  onDelete,
+  onTogglePin,
+}: NoteBubbleProps) {
   const swatch = memberSwatch(note.userId);
   const classes = swatchClasses(swatch);
   const dark = isDarkSwatch(swatch);
   const name = isOwn ? "You" : note.authorName;
+  const badge = note.isPrivate ? "Only you" : note.isPinned ? "Pinned" : null;
 
   return (
     <article
@@ -47,21 +57,26 @@ export function NoteBubble({ note, isOwn, onEdit, onDelete }: NoteBubbleProps) {
           decorative
           className="bg-white/85 text-ink-fixed"
         />
-        <span className="text-meta font-extrabold">{name}</span>
-        {note.isPrivate && (
+        <span className="text-meta font-extrabold">
+          {says ? `${name} ${isOwn ? "say" : "says"}` : name}
+        </span>
+        {badge && (
           <span
             className={cn(
               "rounded-full px-2 py-0.5 text-caption",
               dark ? "bg-white/20" : "bg-black/10",
             )}
           >
-            Only you
+            {badge}
           </span>
         )}
-        <span className="ml-auto text-caption font-normal opacity-80">
+        <span
+          className="ml-auto text-caption font-normal"
+          suppressHydrationWarning
+        >
           {formatRelativeDay(note.createdAt)}
         </span>
-        {isOwn && (
+        {(onEdit || onDelete || onTogglePin) && (
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="Note options"
@@ -70,10 +85,19 @@ export function NoteBubble({ note, isOwn, onEdit, onDelete }: NoteBubbleProps) {
               <MoreHorizontal className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={onEdit}>Edit note</DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-                Delete note
-              </DropdownMenuItem>
+              {onTogglePin && (
+                <DropdownMenuItem onSelect={onTogglePin}>
+                  {note.isPinned ? "Unpin" : "Pin to the top"}
+                </DropdownMenuItem>
+              )}
+              {onEdit && (
+                <DropdownMenuItem onSelect={onEdit}>Edit note</DropdownMenuItem>
+              )}
+              {onDelete && (
+                <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                  Delete note
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}

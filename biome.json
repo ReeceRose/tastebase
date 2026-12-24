@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -25,6 +25,14 @@
       "preset": "recommended",
       "correctness": {
         "noUnusedImports": "error"
+      },
+      "suspicious": {
+        "noConsole": {
+          "level": "error",
+          "options": {
+            "allow": ["error", "warn"]
+          }
+        }
       }
     }
   },
@@ -52,60 +60,11 @@
       }
     },
     {
-      "includes": ["drizzle.config.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noNonNullAssertion": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "src/app/page.tsx",
-        "src/components/layout/recipe-json-ld.tsx"
-      ],
+      "includes": ["src/components/layout/recipe-json-ld.tsx"],
       "linter": {
         "rules": {
           "security": {
             "noDangerouslySetInnerHtml": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "src/components/uploads/components/file-upload-zone.tsx",
-        "src/components/uploads/components/file-upload-zone-enhanced.tsx"
-      ],
-      "linter": {
-        "rules": {
-          "a11y": {
-            "useSemanticElements": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "src/components/recipe-images/image-crop-modal.tsx",
-        "src/components/ui/progressive-image.tsx"
-      ],
-      "linter": {
-        "rules": {
-          "performance": {
-            "noImgElement": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/components/ui/slider.tsx"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noArrayIndexKey": "off"
           }
         }
       }

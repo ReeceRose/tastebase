@@ -76,7 +76,10 @@ export const journalPhotos = sqliteTable(
       .default(sql`(unixepoch())`)
       .notNull(),
   },
-  (table) => [index("journal_photos_entry_id_idx").on(table.entryId)],
+  (table) => [
+    index("journal_photos_entry_id_idx").on(table.entryId),
+    index("journal_photos_filename_idx").on(table.filename),
+  ],
 );
 
 export const journalEntriesRelations = relations(

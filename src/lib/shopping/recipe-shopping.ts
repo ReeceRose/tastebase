@@ -2,13 +2,13 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema.base";
 import { recipes } from "@/db/schema.recipes";
+import { visibleTo } from "@/lib/search/recipe-summaries";
 import { loadShoppingRecipeData } from "@/lib/shopping/shopping-recipe-data";
 import type {
   ShoppingData,
   ShoppingRecipe,
   ShoppingSource,
 } from "@/lib/types/shopping-list-types";
-import { recipeIsVisibleTo } from "@/lib/utils/linked-recipes";
 import { expandRecipe } from "@/lib/utils/shopping-expand";
 
 export async function findShoppingRecipe(
@@ -25,7 +25,7 @@ export async function findShoppingRecipe(
     })
     .from(recipes)
     .innerJoin(users, eq(recipes.userId, users.id))
-    .where(and(eq(recipes.slug, slug), recipeIsVisibleTo(viewerId)))
+    .where(and(eq(recipes.slug, slug), visibleTo(viewerId)))
     .limit(1);
   return row ?? null;
 }

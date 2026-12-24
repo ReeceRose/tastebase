@@ -29,12 +29,8 @@ export async function performGlobalSearch(
       offset: 0,
       sortBy: "relevance",
       sortOrder: SortOrder.DESC,
-      recordHistory: false,
     });
-    const recipes = await findRecipeSummariesByIds(
-      user.id,
-      result.recipes.map((recipe) => recipe.id),
-    );
+    const recipes = await findRecipeSummariesByIds(user.id, result.ids);
     return { success: true, recipes, total: result.total, error: null };
   } catch (error) {
     if (isNextRedirectError(error)) throw error;

@@ -45,9 +45,10 @@ chmod 755 ./
 
 **Solution**: 
 1. Stop the development server
-2. Delete the database file: `rm tastebase.db`
-3. Run migrations: `pnpm run db:migrate`
-4. Restart the server: `pnpm run dev`
+2. Back up the database: `pnpm run db:backup`
+3. Run migrations and read the error: `pnpm run db:migrate`
+
+If the database only holds sample data, `pnpm run db:reset` backs it up, deletes it and rebuilds it with the example household. Don't do this to a database with real recipes: it removes all of them.
 
 ## Development Server Issues
 
@@ -104,11 +105,9 @@ Separate multiple addresses with commas and no spaces, and leave out quotes (in 
 Sign up error: [SqliteError: NOT NULL constraint failed: accounts.type]
 ```
 
-**Solution**: This indicates a schema mismatch between your database and BetterAuth requirements. Use the BetterAuth CLI to generate the correct schema:
+**Solution**: This indicates a schema mismatch between your database and BetterAuth requirements. Compare `src/db/schema.base.ts` with the schema in the BetterAuth docs, then:
 
 ```bash
-# Generate BetterAuth schema
-
 # Update your schema files with the generated schema
 # Then run migrations
 pnpm run db:generate
@@ -121,7 +120,7 @@ pnpm run db:migrate
 
 **Problem**: Console shows warning about deprecated `advanced.generateId`.
 
-**Solution**: Update your auth configuration in `src/lib/auth.ts`:
+**Solution**: Update your auth configuration in `src/lib/auth/auth.ts`:
 
 ```typescript
 // Replace this:
@@ -167,7 +166,7 @@ cp .env.example .env.local
 **Problem**: Recipe images show broken or don't display.
 
 **Solution**: 
-1. Check that `UPLOAD_DIR` in `.env.local` exists and is writable
+1. Check that the `uploads` folder exists and is writable (`/app/uploads` in Docker, owned by uid 1001)
 2. Verify image file paths in the database
 3. Check Next.js static file serving configuration
 
@@ -184,7 +183,6 @@ cp .env.example .env.local
 
 If you encounter issues not covered here:
 
-1. Check the [GitHub Issues](https://github.com/your-repo/tastebase/issues)
+1. Check the [GitHub Issues](https://github.com/ReeceRose/tastebase/issues)
 2. Review the application logs for detailed error messages
-3. Use `pnpm run health-check` to diagnose common problems
-4. Enable verbose logging by setting `NODE_ENV=development`
+3. Check a development database with `sqlite3 tastebase.db "PRAGMA integrity_check; PRAGMA foreign_key_check;"` (no rows after `ok` means it's healthy)

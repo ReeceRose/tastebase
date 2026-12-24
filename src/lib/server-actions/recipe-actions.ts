@@ -4,6 +4,7 @@ import { and, count, eq, or } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { z } from "zod";
 import { db } from "@/db";
 import { users } from "@/db/schema.base";
 import { journalEntryRecipes } from "@/db/schema.journal";
@@ -19,9 +20,24 @@ import {
   recipeVideos,
 } from "@/db/schema.recipes";
 import { auth } from "@/lib/auth/auth";
+import {
+  deleteUnreferencedImages,
+  deleteUnreferencedVideos,
+} from "@/lib/file-storage/media-files";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
-import { PhotoRole } from "@/lib/types";
-import type { RecipeWithRelations } from "@/lib/types/recipe-types";
+import {
+  insertIngredients,
+  insertInstructions,
+  savePhotoTags,
+  saveRecipeTags,
+} from "@/lib/recipes/recipe-writes";
+import { averageRatingFor } from "@/lib/search/recipe-ratings";
+import { visibleTo } from "@/lib/search/recipe-summaries";
+import type {
+  RecipeCreateResult,
+  RecipeUpdateResult,
+  RecipeWithRelations,
+} from "@/lib/types/recipe-types";
 import {
   keepLinkableIngredients,
   withLinkedRecipes,
@@ -33,16 +49,28 @@ import {
 } from "@/lib/utils/recipe-utils";
 import {
   type CreateRecipeInput,
-  createRecipeNoteSchema,
   createRecipeSchema,
   createRecipeWithSlugSchema,
-  type PhotoTagInput,
   type UpdateRecipeInput,
-  updateRecipeNoteSchema,
   updateRecipeSchema,
 } from "@/lib/validations/recipe-schemas";
 
 const logger = createOperationLogger("recipe-actions");
+
+const newRecipeIdSchema = z.string().regex(/^[\w-]{16,40}$/);
+
+// Timestamps are stored in whole seconds.
+function toStoredSecond(date: Date): Date {
+  return new Date(Math.floor(date.getTime() / 1000) * 1000);
+}
+
+// Always later than the version it replaces, so two saves in the same second
+// still count as different versions.
+function nextUpdatedAt(previous: Date): Date {
+  return new Date(
+    Math.max(toStoredSecond(new Date()).getTime(), previous.getTime() + 1000),
+  );
+}
 
 async function generateUniqueSlug(
   title: string,
@@ -68,98 +96,21 @@ async function generateUniqueSlug(
   }
 }
 
-type RecipeTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-function saveRecipeTags(
-  tx: RecipeTransaction,
-  recipeId: string,
-  tags: string[],
-) {
-  for (const tagName of tags) {
-    const [existingTag] = tx
-      .select({ id: recipeTags.id })
-      .from(recipeTags)
-      .where(eq(recipeTags.name, tagName))
-      .limit(1)
-      .all();
-    const tagId = existingTag?.id ?? nanoid();
-
-    if (!existingTag) {
-      tx.insert(recipeTags)
-        .values({ id: tagId, name: tagName, createdAt: new Date() })
-        .run();
-    }
-
-    tx.insert(recipeTagRelations)
-      .values({ recipeId, tagId })
-      .onConflictDoNothing()
-      .run();
-  }
+async function findOwnRecipe(recipeId: string, userId: string) {
+  const [recipe] = await db
+    .select()
+    .from(recipes)
+    .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)))
+    .limit(1);
+  return recipe ?? null;
 }
 
-// The editor sends every tagged photo, so anything it leaves out is untagged.
-function savePhotoTags(
-  tx: RecipeTransaction,
-  recipeId: string,
-  photoTags: PhotoTagInput[],
-  stepCount: number | null,
-) {
-  tx.update(recipeImages)
-    .set({ photoRole: null, stepNumbers: [] })
-    .where(eq(recipeImages.recipeId, recipeId))
-    .run();
-  for (const tag of photoTags) {
-    const isStep = tag.role === PhotoRole.STEP;
-    const stepNumbers = isStep
-      ? tag.stepNumbers.filter(
-          (stepNumber) => stepCount === null || stepNumber <= stepCount,
-        )
-      : [];
-    if (isStep && stepNumbers.length === 0) continue;
-    tx.update(recipeImages)
-      .set({ photoRole: tag.role, stepNumbers })
-      .where(
-        and(
-          eq(recipeImages.id, tag.imageId),
-          eq(recipeImages.recipeId, recipeId),
-        ),
-      )
-      .run();
-  }
-  saveVideoSteps(tx, recipeId, photoTags, stepCount);
-}
-
-// Videos share the editor's photo tags but only use the step ones; a video
-// with no steps covers the whole recipe.
-function saveVideoSteps(
-  tx: RecipeTransaction,
-  recipeId: string,
-  photoTags: PhotoTagInput[],
-  stepCount: number | null,
-) {
-  tx.update(recipeVideos)
-    .set({ stepNumbers: [] })
-    .where(eq(recipeVideos.recipeId, recipeId))
-    .run();
-  for (const tag of photoTags) {
-    if (tag.role !== PhotoRole.STEP) continue;
-    const stepNumbers = tag.stepNumbers.filter(
-      (stepNumber) => stepCount === null || stepNumber <= stepCount,
-    );
-    if (stepNumbers.length === 0) continue;
-    tx.update(recipeVideos)
-      .set({ stepNumbers })
-      .where(
-        and(
-          eq(recipeVideos.id, tag.imageId),
-          eq(recipeVideos.recipeId, recipeId),
-        ),
-      )
-      .run();
-  }
-}
-
-export async function createRecipe(rawData: CreateRecipeInput) {
+// The editor picks the new recipe's id, so trying again after a lost response
+// finds the recipe that was already created instead of adding a second one.
+export async function createRecipe(
+  rawData: CreateRecipeInput,
+  requestedId: string | null = null,
+): Promise<RecipeCreateResult> {
   logger.info({ rawData }, "Creating new recipe");
 
   try {
@@ -172,7 +123,15 @@ export async function createRecipe(rawData: CreateRecipeInput) {
     const userId = session.user.id;
 
     const validatedData = createRecipeSchema.parse(rawData);
-    const recipeId = nanoid();
+    const recipeId = requestedId
+      ? newRecipeIdSchema.parse(requestedId)
+      : nanoid();
+    const alreadyCreated = requestedId
+      ? await findOwnRecipe(recipeId, userId)
+      : null;
+    if (alreadyCreated) {
+      return { success: true, data: alreadyCreated, alreadyExisted: true };
+    }
     const slug = await generateUniqueSlug(validatedData.title);
     const completeData = createRecipeWithSlugSchema.parse({
       ...validatedData,
@@ -196,7 +155,7 @@ export async function createRecipe(rawData: CreateRecipeInput) {
       recipeId,
     );
 
-    const now = new Date();
+    const now = toStoredSecond(new Date());
     const recipe = {
       id: recipeId,
       slug: completeData.slug,
@@ -221,52 +180,18 @@ export async function createRecipe(rawData: CreateRecipeInput) {
       updatedAt: now,
     };
 
-    db.transaction((tx) => {
-      tx.insert(recipes).values(recipe).run();
-
-      if (validatedData.ingredients?.length) {
-        tx.insert(recipeIngredients)
-          .values(
-            ingredientsToSave.map((ingredient, index: number) => ({
-              id: nanoid(),
-              recipeId,
-              name: ingredient.name,
-              amount: ingredient.amount,
-              unit: ingredient.unit,
-              notes: ingredient.notes,
-              groupName: ingredient.groupName,
-              sortOrder: index,
-              isOptional: ingredient.isOptional,
-              linkedRecipeId: ingredient.linkedRecipeId ?? null,
-            })),
-          )
-          .run();
-      }
-
-      if (validatedData.instructions?.length) {
-        tx.insert(recipeInstructions)
-          .values(
-            validatedData.instructions.map((instruction, index: number) => ({
-              id: nanoid(),
-              recipeId,
-              stepNumber: index + 1,
-              instruction: instruction.instruction,
-              timeMinutes: instruction.timeMinutes || null,
-              temperature: instruction.temperature || null,
-              notes: instruction.notes || null,
-              groupName: instruction.groupName || null,
-            })),
-          )
-          .run();
-      }
-
+    const created = db.transaction((tx) => {
+      const [row] = tx.insert(recipes).values(recipe).returning().all();
+      insertIngredients(tx, recipeId, ingredientsToSave);
+      insertInstructions(tx, recipeId, validatedData.instructions);
       if (validatedData.tags?.length) {
         saveRecipeTags(tx, recipeId, validatedData.tags);
       }
+      return row;
     });
 
     logger.info({ recipeId, userId }, "Recipe created successfully");
-    return { success: true, data: recipe };
+    return { success: true, data: created };
   } catch (error) {
     logError(logger, "Failed to create recipe", error);
 
@@ -304,19 +229,14 @@ export async function getRecipeBySlug(
     }
 
     const recipe = await db
-      .select({ recipe: recipes, authorName: users.name })
+      .select({
+        recipe: recipes,
+        authorName: users.name,
+        averageRating: averageRatingFor(session.user.id),
+      })
       .from(recipes)
       .innerJoin(users, eq(recipes.userId, users.id))
-      .where(
-        and(
-          eq(recipes.slug, slug),
-          eq(recipes.isArchived, false),
-          or(
-            eq(recipes.userId, session.user.id), // User's own recipes
-            eq(recipes.isPublic, true), // Public recipes from other users
-          ),
-        ),
-      )
+      .where(and(eq(recipes.slug, slug), visibleTo(session.user.id)))
       .limit(1);
 
     if (!recipe.length) {
@@ -370,6 +290,7 @@ export async function getRecipeBySlug(
     const recipeWithRelations: RecipeWithRelations = {
       ...recipe[0].recipe,
       author: { id: recipe[0].recipe.userId, name: recipe[0].authorName },
+      averageRating: recipe[0].averageRating,
       ingredients: linkedIngredients.sort(
         (a, b) => (a.sortOrder || 0) - (b.sortOrder || 0),
       ),
@@ -399,7 +320,9 @@ export async function getRecipeBySlug(
   }
 }
 
-export async function updateRecipe(rawData: UpdateRecipeInput) {
+export async function updateRecipe(
+  rawData: UpdateRecipeInput,
+): Promise<RecipeUpdateResult> {
   try {
     const session = await auth.api.getSession({
       headers: await headers(),
@@ -415,6 +338,7 @@ export async function updateRecipe(rawData: UpdateRecipeInput) {
       instructions,
       tags,
       photoTags,
+      expectedUpdatedAt,
       ...recipeData
     } = validatedData;
 
@@ -422,12 +346,7 @@ export async function updateRecipe(rawData: UpdateRecipeInput) {
       return { success: false, error: "Recipe ID is required" };
     }
 
-    const [existingRecipe] = await db
-      .select()
-      .from(recipes)
-      .where(and(eq(recipes.id, recipeId), eq(recipes.userId, session.user.id)))
-      .limit(1);
-
+    const existingRecipe = await findOwnRecipe(recipeId, session.user.id);
     if (!existingRecipe) {
       return { success: false, error: "Recipe not found" };
     }
@@ -466,7 +385,25 @@ export async function updateRecipe(rawData: UpdateRecipeInput) {
       ? await keepLinkableIngredients(ingredients, session.user.id, recipeId)
       : null;
 
-    const updatedRecipe = db.transaction((tx) => {
+    const outcome = db.transaction((tx): RecipeUpdateResult => {
+      const [current] = tx
+        .select({ slug: recipes.slug, updatedAt: recipes.updatedAt })
+        .from(recipes)
+        .where(eq(recipes.id, recipeId))
+        .all();
+      if (!current) return { success: false, error: "Recipe not found" };
+      if (
+        expectedUpdatedAt &&
+        toStoredSecond(expectedUpdatedAt).getTime() !==
+          current.updatedAt.getTime()
+      ) {
+        return {
+          success: false,
+          error: "This recipe was changed since you opened it",
+          conflict: current,
+        };
+      }
+
       const updateData = {
         title: recipeData.title ?? existingRecipe.title,
         slug,
@@ -484,7 +421,7 @@ export async function updateRecipe(rawData: UpdateRecipeInput) {
         nutrition: recipeData.nutrition ?? null,
         swatch: recipeData.swatch ?? null,
         isPublic: recipeData.isPublic ?? existingRecipe.isPublic,
-        updatedAt: new Date(),
+        updatedAt: nextUpdatedAt(current.updatedAt),
       };
 
       const [updated] = tx
@@ -498,46 +435,14 @@ export async function updateRecipe(rawData: UpdateRecipeInput) {
         tx.delete(recipeIngredients)
           .where(eq(recipeIngredients.recipeId, recipeId))
           .run();
-        if (ingredientsToSave.length > 0) {
-          tx.insert(recipeIngredients)
-            .values(
-              ingredientsToSave.map((ingredient, index) => ({
-                id: nanoid(),
-                recipeId,
-                name: ingredient.name,
-                amount: ingredient.amount,
-                unit: ingredient.unit,
-                notes: ingredient.notes,
-                groupName: ingredient.groupName,
-                sortOrder: index,
-                isOptional: ingredient.isOptional,
-                linkedRecipeId: ingredient.linkedRecipeId ?? null,
-              })),
-            )
-            .run();
-        }
+        insertIngredients(tx, recipeId, ingredientsToSave);
       }
 
       if (instructions) {
         tx.delete(recipeInstructions)
           .where(eq(recipeInstructions.recipeId, recipeId))
           .run();
-        if (instructions.length > 0) {
-          tx.insert(recipeInstructions)
-            .values(
-              instructions.map((instruction, index) => ({
-                id: nanoid(),
-                recipeId,
-                stepNumber: index + 1,
-                instruction: instruction.instruction,
-                timeMinutes: instruction.timeMinutes || null,
-                temperature: instruction.temperature || null,
-                notes: instruction.notes || null,
-                groupName: instruction.groupName || null,
-              })),
-            )
-            .run();
-        }
+        insertInstructions(tx, recipeId, instructions);
       }
 
       if (photoTags) {
@@ -570,14 +475,22 @@ export async function updateRecipe(rawData: UpdateRecipeInput) {
           .run();
       }
 
-      return updated;
+      return { success: true, data: updated };
     });
+
+    if (!outcome.success) {
+      logger.info(
+        { recipeId, conflict: Boolean(outcome.conflict) },
+        "Recipe wasn't updated",
+      );
+      return outcome;
+    }
 
     logger.info(
       { recipeId, userId: session.user.id, change: changes?.type ?? null },
       "Recipe updated successfully",
     );
-    return { success: true, data: updatedRecipe };
+    return outcome;
   } catch (error) {
     logError(logger, "Failed to update recipe", error);
     return { success: false, error: "Failed to update recipe" };
@@ -633,30 +546,11 @@ export async function deleteRecipe(recipeId: string) {
       tx.delete(recipes).where(eq(recipes.id, recipeId)).run();
     });
 
-    // Clean up image files AFTER database transaction completes
-    if (imagesToDelete.length > 0) {
-      const { deleteRecipeImage } = await import("@/lib/file-storage");
-
-      // Delete files sequentially to avoid dangling promises
-      for (const image of imagesToDelete) {
-        try {
-          await deleteRecipeImage(image.filename);
-        } catch (error) {
-          logger.warn(
-            { recipeId, filename: image.filename, error },
-            "Failed to delete recipe image file during recipe deletion",
-          );
-        }
-      }
-    }
-
-    if (videosToDelete.length > 0) {
-      const { deleteRecipeVideo } = await import("@/lib/file-storage/videos");
-      for (const video of videosToDelete) {
-        if (!video.filename) continue;
-        await deleteRecipeVideo(video.filename);
-      }
-    }
+    // The rows are gone by now, so files nothing else uses can go too.
+    await deleteUnreferencedImages(imagesToDelete.map((row) => row.filename));
+    await deleteUnreferencedVideos(
+      videosToDelete.flatMap((row) => (row.filename ? [row.filename] : [])),
+    );
 
     logger.info(
       { recipeId, userId: session.user.id, imageCount: imagesToDelete.length },
@@ -667,148 +561,5 @@ export async function deleteRecipe(recipeId: string) {
   } catch (error) {
     logError(logger, "Failed to delete recipe", error, { recipeId });
     return { success: false, error: "Failed to delete recipe" };
-  }
-}
-
-export async function addRecipeNote(rawData: unknown) {
-  try {
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-    if (!session?.user?.id) {
-      return { success: false, error: "Authentication required" };
-    }
-
-    const validatedData = createRecipeNoteSchema.parse(rawData);
-
-    const recipeExists = await db
-      .select({ id: recipes.id })
-      .from(recipes)
-      .where(
-        and(
-          eq(recipes.id, validatedData.recipeId),
-          eq(recipes.userId, session.user.id),
-        ),
-      )
-      .limit(1);
-
-    if (!recipeExists.length) {
-      return { success: false, error: "Recipe not found" };
-    }
-
-    const [note] = await db
-      .insert(recipeNotes)
-      .values({
-        id: nanoid(),
-        recipeId: validatedData.recipeId,
-        userId: session.user.id,
-        content: validatedData.content,
-        rating: validatedData.rating,
-        isPrivate: validatedData.isPrivate,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .returning();
-
-    logger.info(
-      {
-        noteId: note.id,
-        recipeId: validatedData.recipeId,
-        userId: session.user.id,
-      },
-      "Recipe note added successfully",
-    );
-    return { success: true, data: note };
-  } catch (error) {
-    logError(logger, "Failed to add recipe note", error);
-    return { success: false, error: "Failed to add recipe note" };
-  }
-}
-
-export async function updateRecipeNote(rawData: unknown) {
-  try {
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-    if (!session?.user?.id) {
-      return { success: false, error: "Authentication required" };
-    }
-
-    const validatedData = updateRecipeNoteSchema.parse(rawData);
-    const { id: noteId, ...updateData } = validatedData;
-
-    if (!noteId) {
-      return { success: false, error: "Note ID is required" };
-    }
-
-    const existingNote = await db
-      .select({ id: recipeNotes.id })
-      .from(recipeNotes)
-      .where(
-        and(
-          eq(recipeNotes.id, noteId),
-          eq(recipeNotes.userId, session.user.id),
-        ),
-      )
-      .limit(1);
-
-    if (!existingNote.length) {
-      return { success: false, error: "Note not found" };
-    }
-
-    const [updatedNote] = await db
-      .update(recipeNotes)
-      .set({
-        ...updateData,
-        updatedAt: new Date(),
-      })
-      .where(eq(recipeNotes.id, noteId))
-      .returning();
-
-    logger.info(
-      { noteId, userId: session.user.id },
-      "Recipe note updated successfully",
-    );
-    return { success: true, data: updatedNote };
-  } catch (error) {
-    logError(logger, "Failed to update recipe note", error);
-    return { success: false, error: "Failed to update recipe note" };
-  }
-}
-
-export async function deleteRecipeNote(noteId: string) {
-  try {
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-    if (!session?.user?.id) {
-      return { success: false, error: "Authentication required" };
-    }
-
-    const existingNote = await db
-      .select({ id: recipeNotes.id })
-      .from(recipeNotes)
-      .where(
-        and(
-          eq(recipeNotes.id, noteId),
-          eq(recipeNotes.userId, session.user.id),
-        ),
-      )
-      .limit(1);
-
-    if (!existingNote.length) {
-      return { success: false, error: "Note not found" };
-    }
-
-    await db.delete(recipeNotes).where(eq(recipeNotes.id, noteId));
-
-    logger.info(
-      { noteId, userId: session.user.id },
-      "Recipe note deleted successfully",
-    );
-    return { success: true };
-  } catch (error) {
-    logError(logger, "Failed to delete recipe note", error, { noteId });
-    return { success: false, error: "Failed to delete recipe note" };
   }
 }

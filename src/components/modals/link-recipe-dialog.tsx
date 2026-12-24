@@ -14,9 +14,10 @@ import { Input } from "@/components/ui/input";
 import { MemberAvatar } from "@/components/ui/member-avatar";
 import { useDebouncedValue } from "@/hooks/use-debounced-search";
 import { searchLinkableRecipes } from "@/lib/server-actions/linked-recipe-actions";
-import { AvatarSize } from "@/lib/types";
+import { AvatarSize, RecipeImageSize } from "@/lib/types";
 import type { LinkedRecipe, RecipeSummary } from "@/lib/types/recipe-types";
 import { cn } from "@/lib/utils";
+import { recipeImageUrl } from "@/lib/utils/recipe-image-url";
 import { swatchClasses } from "@/lib/utils/swatches";
 import { formatTotalTime } from "@/lib/utils/time-formatting";
 
@@ -90,7 +91,10 @@ export function LinkRecipeSearch({
                 >
                   {recipe.heroImage && (
                     <Image
-                      src={`/api/recipes/images/${recipe.heroImage.filename}`}
+                      src={recipeImageUrl(
+                        recipe.heroImage.filename,
+                        RecipeImageSize.THUMBNAIL,
+                      )}
                       alt=""
                       fill
                       sizes="48px"

@@ -10,6 +10,11 @@ const FILTERS = [
     href: "/journal?show=cooked",
   },
   { value: JournalFilter.NOTES, label: "Notes", href: "/journal?show=notes" },
+  {
+    value: JournalFilter.EVERYONE,
+    label: "Everyone",
+    href: "/journal?show=everyone",
+  },
 ];
 
 interface JournalFilterLinksProps {

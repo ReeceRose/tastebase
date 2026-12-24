@@ -21,6 +21,26 @@ export interface MenuSummary {
   ownerName: string;
 }
 
+// An upcoming menu a recipe can join from its own page
+export interface RecipeMenuOption {
+  id: string;
+  slug: string;
+  title: string;
+  eventDate: string;
+  swatch: RecipeSwatch;
+  coursesWithRecipe: MenuCourseKind[];
+}
+
+export interface RecipeMenuOptionsResult {
+  menus: RecipeMenuOption[];
+  error: string | null;
+}
+
+export interface MenusResult {
+  menus: MenuSummary[];
+  error: string | null;
+}
+
 export interface MenuStep {
   number: number;
   text: string;

@@ -3,9 +3,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const lookupMock = vi.hoisted(() => vi.fn());
 vi.mock("node:dns/promises", () => ({ lookup: lookupMock }));
 
+const connectLookup = vi.hoisted(() => vi.fn());
+vi.mock("node:dns", async (original) => ({
+  ...(await original<typeof import("node:dns")>()),
+  lookup: connectLookup,
+}));
+
+const fetchMock = vi.hoisted(() => vi.fn());
+vi.mock("undici", async (original) => ({
+  ...(await original<typeof import("undici")>()),
+  fetch: fetchMock,
+}));
+
 import {
   fetchRecipePage,
   isBlockedAddress,
+  lookupPublic,
   PageFetchError,
   parseImportUrl,
 } from "@/lib/import/fetch-page";
@@ -13,6 +26,8 @@ import {
 afterEach(() => {
   vi.restoreAllMocks();
   lookupMock.mockReset();
+  fetchMock.mockReset();
+  connectLookup.mockReset();
 });
 
 describe("isBlockedAddress", () => {
@@ -27,6 +42,7 @@ describe("isBlockedAddress", () => {
     "::1",
     "fd00::1",
     "fe80::1",
+    "64:ff9b::c0a8:101",
     "::ffff:192.168.1.1",
   ])("blocks %s", (address) => {
     expect(isBlockedAddress(address)).toBe(true);
@@ -53,17 +69,16 @@ describe("parseImportUrl", () => {
 describe("fetchRecipePage", () => {
   it("refuses hosts that resolve to private addresses", async () => {
     lookupMock.mockResolvedValue([{ address: "192.168.1.5", family: 4 }]);
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
 
     await expect(fetchRecipePage("https://nas.example.com/")).rejects.toThrow(
       "local or private",
     );
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("re-checks the destination of a redirect", async () => {
     lookupMock.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    fetchMock.mockResolvedValue(
       new Response(null, {
         status: 302,
         headers: { location: "http://127.0.0.1/admin" },
@@ -77,7 +92,7 @@ describe("fetchRecipePage", () => {
 
   it("returns the HTML of a public page", async () => {
     lookupMock.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    fetchMock.mockResolvedValue(
       new Response("<html><body>Soup</body></html>", {
         status: 200,
         headers: { "content-type": "text/html; charset=utf-8" },
@@ -91,12 +106,37 @@ describe("fetchRecipePage", () => {
 
   it("explains paywalled or login-protected pages", async () => {
     lookupMock.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response("Subscribe", { status: 403 }),
-    );
+    fetchMock.mockResolvedValue(new Response("Subscribe", { status: 403 }));
 
     await expect(fetchRecipePage("https://example.com/paid")).rejects.toThrow(
       "blocks automated imports",
     );
+  });
+});
+
+describe("lookupPublic", () => {
+  function resolveTo(address: string) {
+    connectLookup.mockImplementation((_host, _options, done) =>
+      done(null, [{ address, family: 4 }]),
+    );
+  }
+
+  it("refuses a private address at the moment of connecting", () => {
+    resolveTo("192.168.1.5");
+    const done = vi.fn();
+    lookupPublic("rebind.example.com", { all: true }, done);
+    expect(done.mock.calls[0][0]).toBeInstanceOf(Error);
+  });
+
+  it("passes on a public address in either form", () => {
+    resolveTo("93.184.216.34");
+    const one = vi.fn();
+    const all = vi.fn();
+    lookupPublic("example.com", {}, one);
+    lookupPublic("example.com", { all: true }, all);
+    expect(one).toHaveBeenCalledWith(null, "93.184.216.34", 4);
+    expect(all).toHaveBeenCalledWith(null, [
+      { address: "93.184.216.34", family: 4 },
+    ]);
   });
 });

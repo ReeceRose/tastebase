@@ -1,6 +1,7 @@
 import { MenuTile } from "@/components/cards/menu-tile";
 import { NewMenuButton } from "@/components/modals/new-menu-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
 import { getMenus } from "@/lib/server-actions/menu-actions";
 import type { MenuSummary } from "@/lib/types/menu-types";
 import { getRequestTimeZone } from "@/lib/utils/request-time-zone";
@@ -28,7 +29,12 @@ function MenuSection({ title, menus }: MenuSectionProps) {
 }
 
 export async function MenusGrid() {
-  const [menus, zone] = await Promise.all([getMenus(), getRequestTimeZone()]);
+  const [{ menus, error }, zone] = await Promise.all([
+    getMenus(),
+    getRequestTimeZone(),
+  ]);
+
+  if (error) return <LoadError message={error} />;
 
   if (menus.length === 0) {
     return (

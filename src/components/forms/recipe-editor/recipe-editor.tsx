@@ -1,31 +1,31 @@
 "use client";
 
 import { ArrowLeft, RefreshCw } from "lucide-react";
+import { nanoid } from "nanoid";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
-import { FormProvider, type Path, useForm } from "react-hook-form";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { EditorBasics } from "@/components/forms/recipe-editor/editor-basics";
 import { EditorDetails } from "@/components/forms/recipe-editor/editor-details";
+import { EditorDraftBanner } from "@/components/forms/recipe-editor/editor-draft-banner";
 import { EditorIngredients } from "@/components/forms/recipe-editor/editor-ingredients";
 import { EditorMethod } from "@/components/forms/recipe-editor/editor-method";
 import { EditorNutrition } from "@/components/forms/recipe-editor/editor-nutrition";
 import { EditorPhotos } from "@/components/forms/recipe-editor/editor-photos";
+import { EditorSectionJump } from "@/components/forms/recipe-editor/editor-section-jump";
 import { EditorSectionNav } from "@/components/forms/recipe-editor/editor-section-nav";
 import { EditorSharing } from "@/components/forms/recipe-editor/editor-sharing";
+import { RecipeConflictDialog } from "@/components/modals/recipe-conflict-dialog";
 import { RecipeRefreshDialog } from "@/components/modals/recipe-refresh-dialog";
 import { Button } from "@/components/ui/button";
+import { useEditorErrors } from "@/hooks/use-editor-errors";
 import { useRecipeDraft } from "@/hooks/use-recipe-draft";
-import {
-  createRecipe,
-  updateRecipe,
-} from "@/lib/server-actions/recipe-actions";
-import { attachImagesToRecipe } from "@/lib/server-actions/recipe-image-actions";
-import {
-  attachVideoEmbedsToRecipe,
-  attachVideosToRecipe,
-} from "@/lib/server-actions/recipe-video-actions";
+import { useStickyBarHeight } from "@/hooks/use-sticky-bar-height";
+import { dropMissingMedia, mediaCount } from "@/lib/recipes/draft-media";
+import { isDraftOutdated } from "@/lib/recipes/recipe-drafts";
+import { saveExistingRecipe, saveNewRecipe } from "@/lib/recipes/save-recipe";
 import {
   ButtonVariant,
   EditorMediaKind,
@@ -37,25 +37,23 @@ import type {
   ImportedVideoEmbed,
   PhotoSuggestion,
 } from "@/lib/types/import-types";
+import { RecipeSaveStatus } from "@/lib/types/recipe-save-types";
 import type {
   EditorPhotoRef,
   PendingImage,
+  PendingMedia,
   PendingVideo,
   PendingVideoEmbed,
   RecipeEditorValues,
   RecipeImage,
+  RecipeSaveConflict,
   RecipeVideo,
   RecipeWithRelations,
-  SavedPhotoTag,
 } from "@/lib/types/recipe-types";
 import { withEditorKeys } from "@/lib/utils/photo-tags";
-import {
-  cleanEditorValues,
-  mimeTypeFor,
-} from "@/lib/utils/recipe-editor-values";
+import { cleanEditorValues } from "@/lib/utils/recipe-editor-values";
 import { recipeVideoFileSrc } from "@/lib/utils/recipe-videos";
 import { swatchFor } from "@/lib/utils/swatches";
-import { formatRelativeDay } from "@/lib/utils/time-formatting";
 import { createRecipeSchema } from "@/lib/validations/recipe-schemas";
 
 interface RecipeEditorProps {
@@ -70,30 +68,22 @@ interface RecipeEditorProps {
   embedSuggestions?: ImportedVideoEmbed[];
   onStartOver?: () => void;
   openRefresh?: boolean;
+  // An import nobody has saved yet, which is worth keeping before any edits.
+  startsUnsaved?: boolean;
 }
 
-const FIELD_SECTIONS: Record<string, EditorSection> = {
-  title: EditorSection.BASICS,
-  description: EditorSection.BASICS,
-  servings: EditorSection.BASICS,
-  prepTimeMinutes: EditorSection.BASICS,
-  cookTimeMinutes: EditorSection.BASICS,
-  totalTimeMinutes: EditorSection.BASICS,
-  difficulty: EditorSection.BASICS,
-  cuisine: EditorSection.BASICS,
-  ingredients: EditorSection.INGREDIENTS,
-  instructions: EditorSection.METHOD,
-  tags: EditorSection.DETAILS,
-  sourceUrl: EditorSection.DETAILS,
-  sourceName: EditorSection.DETAILS,
-  videoUrl: EditorSection.DETAILS,
-  extraNotes: EditorSection.DETAILS,
-  swatch: EditorSection.DETAILS,
-  nutrition: EditorSection.NUTRITION,
-  isPublic: EditorSection.SHARING,
-};
+// A newer version of the recipe gets a fresh editor, so nothing from the old
+// one is left in the form.
+export function RecipeEditor(props: RecipeEditorProps) {
+  return (
+    <RecipeEditorForm
+      key={props.recipe?.updatedAt.getTime() ?? "new"}
+      {...props}
+    />
+  );
+}
 
-export function RecipeEditor({
+function RecipeEditorForm({
   mode,
   userId,
   recipe,
@@ -105,6 +95,7 @@ export function RecipeEditor({
   embedSuggestions = [],
   onStartOver,
   openRefresh = false,
+  startsUnsaved = false,
 }: RecipeEditorProps) {
   const router = useRouter();
   const form = useForm<RecipeEditorValues>({ defaultValues: initialValues });
@@ -114,16 +105,39 @@ export function RecipeEditor({
   const [videos, setVideos] = useState<RecipeVideo[]>(recipe?.videos ?? []);
   const [pendingVideos, setPendingVideos] = useState<PendingVideo[]>([]);
   const [pendingEmbeds, setPendingEmbeds] = useState<PendingVideoEmbed[]>([]);
-  const [sectionErrors, setSectionErrors] = useState<
-    Partial<Record<EditorSection, string>>
-  >({});
-  const [errorSections, setErrorSections] = useState<Set<EditorSection>>(
-    () => new Set(),
+  const { sectionErrors, errorSections, clearErrors, showErrors } =
+    useEditorErrors(form);
+  const [newRecipeId, setNewRecipeId] = useState(() => nanoid());
+  const [isSaved, setIsSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [savedWithoutMedia, setSavedWithoutMedia] = useState<string | null>(
+    null,
   );
-  const isDirty = form.formState.isDirty;
+  const [conflict, setConflict] = useState<RecipeSaveConflict | null>(null);
+  const barRef = useStickyBarHeight();
+  const version = useRef<Date | null>(recipe?.updatedAt ?? null);
+  const [lostSave, setLostSave] = useState(false);
+
+  const media: PendingMedia = {
+    images: pending,
+    videos: pendingVideos,
+    embeds: pendingEmbeds,
+  };
+  const hasUnsavedWork =
+    form.formState.isDirty ||
+    (!isSaved && (startsUnsaved || mediaCount(media) > 0));
   const values = form.watch();
   const draftKey = `tastebase:draft:${userId}:${recipe?.id ?? "new"}`;
-  const draft = useRecipeDraft(draftKey, values, isDirty && !isSaving);
+  const draft = useRecipeDraft(
+    draftKey,
+    {
+      values,
+      media,
+      newRecipeId: recipe ? null : newRecipeId,
+      baseUpdatedAt: recipe?.updatedAt.toISOString() ?? null,
+    },
+    hasUnsavedWork,
+  );
   const automaticSwatch = swatchFor(recipe?.id ?? draftKey);
   const savedSourceUrl =
     recipe?.sourceUrl && /^https?:\/\//i.test(recipe.sourceUrl)
@@ -134,190 +148,125 @@ export function RecipeEditor({
   );
 
   useEffect(() => {
-    if (!isDirty) return;
+    if (!hasUnsavedWork) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [isDirty]);
+  }, [hasUnsavedWork]);
 
-  const showErrors = (
-    issues: { path: (string | number)[]; message: string }[],
-    ingredientRows: number[],
-    instructionRows: number[],
-  ) => {
-    const sections = new Set<EditorSection>();
-    const arrayErrors: Partial<Record<EditorSection, string>> = {};
-    let firstField: Path<RecipeEditorValues> | null = null;
+  const removeMissingMedia = async (current: PendingMedia) => {
+    const { missing } = await dropMissingMedia(current);
+    if (missing.length === 0) return;
+    const isStored = (file: PendingImage | PendingVideo) =>
+      !missing.includes(file.filename);
+    setPending((images) => images.filter(isStored));
+    setPendingVideos((files) => files.filter(isStored));
+    form.setValue(
+      "photoTags",
+      (form.getValues("photoTags") ?? []).filter(
+        (tag) => !missing.includes(tag.photo),
+      ),
+      { shouldDirty: true },
+    );
+    toast.warning(
+      missing.length === 1
+        ? "1 photo or video is no longer stored, so it was taken out. Add it again if you still want it."
+        : `${missing.length} photos and videos are no longer stored, so they were taken out. Add them again if you still want them.`,
+    );
+  };
 
-    for (const issue of issues) {
-      const [root, index, field] = issue.path;
-      const section = FIELD_SECTIONS[String(root)] ?? EditorSection.BASICS;
-      sections.add(section);
-
-      if (
-        (root === "ingredients" || root === "instructions") &&
-        typeof index === "number"
-      ) {
-        const rows = root === "ingredients" ? ingredientRows : instructionRows;
-        const path =
-          `${root}.${rows[index]}.${String(field)}` as Path<RecipeEditorValues>;
-        form.setError(path, { message: issue.message });
-        firstField ??= path;
-      } else if (root === "ingredients" || root === "instructions") {
-        arrayErrors[section] = issue.message;
-      } else if (root === "nutrition" && typeof index === "string") {
-        const path = `nutrition.${index}` as Path<RecipeEditorValues>;
-        form.setError(path, { message: issue.message });
-        firstField ??= path;
-      } else {
-        const path = String(root) as Path<RecipeEditorValues>;
-        form.setError(path, { message: issue.message });
-        firstField ??= path;
-      }
+  const restoreDraft = () => {
+    const restored = draft.restore();
+    if (!restored) return;
+    const { snapshot, keptCurrent } = restored;
+    form.reset(withEditorKeys(snapshot.values), { keepDefaultValues: true });
+    setSaveError(null);
+    if (!recipe) {
+      setNewRecipeId(snapshot.newRecipeId ?? nanoid());
+      version.current = null;
+      setLostSave(false);
+      setSavedWithoutMedia(null);
+      setIsSaved(false);
+      setPending(snapshot.media.images);
+      setPendingVideos(snapshot.media.videos);
+      setPendingEmbeds(snapshot.media.embeds);
+      removeMissingMedia(snapshot.media);
     }
+    toast.success(
+      keptCurrent
+        ? "Draft restored. What you had open is kept as a draft too."
+        : "Draft restored",
+    );
+  };
 
-    setSectionErrors(arrayErrors);
-    setErrorSections(sections);
-    if (firstField) {
-      form.setFocus(firstField);
-    } else {
-      const [first] = [...sections];
-      if (first)
-        document.getElementById(first)?.scrollIntoView({ behavior: "smooth" });
+  const openRecipe = (slug: string) => {
+    draft.clear();
+    router.push(`/recipes/${slug}`);
+  };
+
+  const openLatest = () => {
+    if (!conflict) return;
+    if (hasUnsavedWork && !draft.flush()) {
+      toast.error(
+        "Your edits couldn't be kept as a draft on this device, so the latest version wasn't opened.",
+      );
+      return;
     }
+    setConflict(null);
+    router.replace(`/recipes/${conflict.slug}/edit`);
+    router.refresh();
   };
 
-  const attachPending = async (
-    recipeId: string,
-    title: string,
-    photoTags: SavedPhotoTag[],
-  ) => {
-    if (pending.length === 0) return true;
-    const result = await attachImagesToRecipe({
-      recipeId,
-      altText: title,
-      images: pending.map((image) => {
-        const tag = photoTags.find((item) => item.photo === image.filename);
-        return {
-          filename: image.filename,
-          originalName: image.originalName,
-          mimeType: mimeTypeFor(image.filename),
-          fileSize: image.fileSize,
-          width: image.width,
-          height: image.height,
-          photoRole: tag?.role ?? null,
-          stepNumbers: tag?.stepNumbers ?? [],
-        };
-      }),
-    }).catch(() => ({ success: false }));
-    return result.success;
-  };
-
-  const attachPendingVideos = async (
-    recipeId: string,
-    photoTags: SavedPhotoTag[],
-  ) => {
-    if (pendingVideos.length === 0 && pendingEmbeds.length === 0) return true;
-    const stepsFor = (key: string) =>
-      photoTags.find((tag) => tag.photo === key)?.stepNumbers ?? [];
-    const [files, embeds] = await Promise.all([
-      pendingVideos.length === 0
-        ? { success: true }
-        : attachVideosToRecipe({
-            recipeId,
-            videos: pendingVideos.map((video) => ({
-              filename: video.filename,
-              originalName: video.originalName,
-              fileSize: video.fileSize,
-              durationSeconds: video.durationSeconds,
-              title: video.title,
-              stepNumbers: stepsFor(video.filename),
-            })),
-          }).catch(() => ({ success: false })),
-      pendingEmbeds.length === 0
-        ? { success: true }
-        : attachVideoEmbedsToRecipe({
-            recipeId,
-            embeds: pendingEmbeds.map((embed) => ({
-              ...embed,
-              stepNumbers: stepsFor(embed.url),
-            })),
-          }).catch(() => ({ success: false })),
-    ]);
-    return files.success && embeds.success;
-  };
-
-  const save = () => {
+  const save = (replacing: Date | null = null) => {
     startSaving(async () => {
-      form.clearErrors();
-      setSectionErrors({});
-      setErrorSections(new Set());
+      clearErrors();
+      setSaveError(null);
 
       const cleaned = cleanEditorValues(form.getValues());
       const parsed = createRecipeSchema.safeParse(cleaned.values);
       if (!parsed.success) {
-        showErrors(
-          parsed.error.issues.map((issue) => ({
-            path: issue.path.map((part) =>
-              typeof part === "number" ? part : String(part),
-            ),
-            message: issue.message,
-          })),
-          cleaned.ingredientRows,
-          cleaned.instructionRows,
-        );
+        showErrors(parsed.error.issues, cleaned);
         toast.error("A few things need fixing before this can be saved.");
         return;
       }
 
-      if (mode === RecipeEditorMode.CREATE) {
-        const result = await createRecipe(parsed.data);
-        if (!result.success || !result.data) {
-          toast.error(result.error || "That recipe didn't save. Try again.");
-          return;
-        }
-        const attached = await attachPending(
-          result.data.id,
-          parsed.data.title,
-          cleaned.photoTags,
-        );
-        const videosAttached = await attachPendingVideos(
-          result.data.id,
-          cleaned.photoTags,
-        );
-        draft.clear();
-        form.reset(form.getValues());
-        if (!attached) {
-          toast.warning("Recipe saved, but the photos didn't attach.");
-        } else if (!videosAttached) {
-          toast.warning("Recipe saved, but the videos didn't attach.");
-        } else {
-          toast.success("Recipe saved");
-        }
-        router.push(`/recipes/${result.data.slug}`);
+      draft.flush();
+      const attempt = {
+        data: parsed.data,
+        photoTags: cleaned.photoTags,
+        expectedUpdatedAt: replacing ?? version.current,
+      };
+      const outcome = recipe
+        ? await saveExistingRecipe({ ...attempt, recipeId: recipe.id })
+        : await saveNewRecipe({ ...attempt, recipeId: newRecipeId, media });
+
+      if (outcome.saved) version.current = outcome.saved.updatedAt;
+      if (outcome.saved || outcome.connectionLost) {
+        setLostSave(outcome.connectionLost);
+      }
+
+      if (outcome.status === RecipeSaveStatus.CONFLICT) {
+        setConflict(outcome.conflict);
+        return;
+      }
+      if (outcome.status === RecipeSaveStatus.MEDIA_FAILED) {
+        setSaveError(outcome.error);
+        setSavedWithoutMedia(outcome.saved?.slug ?? null);
+        await removeMissingMedia(media);
+        return;
+      }
+      if (!outcome.saved) {
+        setSaveError(outcome.error);
         return;
       }
 
-      if (!recipe) return;
-      const result = await updateRecipe({
-        ...parsed.data,
-        id: recipe.id,
-        photoTags: cleaned.photoTags.map((tag) => ({
-          imageId: tag.photo,
-          role: tag.role,
-          stepNumbers: tag.stepNumbers,
-        })),
-      });
-      if (!result.success || !result.data) {
-        toast.error(result.error || "Your changes didn't save. Try again.");
-        return;
-      }
-      draft.clear();
       form.reset(form.getValues());
-      toast.success("Changes saved");
-      router.push(`/recipes/${result.data.slug}`);
+      setIsSaved(true);
+      setSavedWithoutMedia(null);
+      toast.success(recipe ? "Changes saved" : "Recipe saved");
+      openRecipe(outcome.saved.slug);
     });
   };
 
@@ -362,7 +311,7 @@ export function RecipeEditor({
 
   const savedLabel = draft.lastSavedAt
     ? "Draft saved on this device"
-    : isDirty
+    : hasUnsavedWork
       ? "Unsaved changes"
       : null;
 
@@ -376,7 +325,10 @@ export function RecipeEditor({
         noValidate
         className="space-y-5"
       >
-        <div className="sticky top-0 z-30 -mx-5 flex flex-wrap items-center gap-3 bg-background/95 px-5 py-3 backdrop-blur lg:-mx-9 lg:px-9">
+        <div
+          ref={barRef}
+          className="sticky top-0 z-30 -mx-5 flex flex-wrap items-center gap-3 bg-background/95 px-5 py-3 backdrop-blur lg:-mx-9 lg:px-9"
+        >
           {recipe ? (
             <Link
               href={`/recipes/${recipe.slug}`}
@@ -405,7 +357,9 @@ export function RecipeEditor({
                 onClick={() => setRefreshOpen(true)}
               >
                 <RefreshCw />
-                Update from source
+                <span className="sr-only sm:not-sr-only">
+                  Update from source
+                </span>
               </Button>
             )}
             {savedLabel && (
@@ -424,6 +378,29 @@ export function RecipeEditor({
                   : "Save changes"}
             </Button>
           </div>
+          {saveError && (
+            <div
+              role="alert"
+              className="flex w-full flex-wrap items-center gap-3 rounded-control bg-destructive/10 px-4 py-3 text-destructive"
+            >
+              <p className="min-w-0 flex-1 basis-64">{saveError}</p>
+              <Button type="submit" size="sm" disabled={isSaving}>
+                Try again
+              </Button>
+              {savedWithoutMedia && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={ButtonVariant.GHOST}
+                  disabled={isSaving}
+                  onClick={() => openRecipe(savedWithoutMedia)}
+                >
+                  Open recipe
+                </Button>
+              )}
+            </div>
+          )}
+          <EditorSectionJump sectionsWithErrors={errorSections} />
         </div>
 
         {notice && (
@@ -433,37 +410,15 @@ export function RecipeEditor({
         )}
 
         {draft.savedDraft && (
-          <div className="flex flex-wrap items-center gap-3 rounded-control bg-card px-4 py-3">
-            <p className="flex-1">
-              You have an unsaved draft from{" "}
-              {formatRelativeDay(
-                new Date(draft.savedDraft.savedAt),
-              ).toLowerCase()}
-              .
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => {
-                if (draft.savedDraft) {
-                  form.reset(withEditorKeys(draft.savedDraft.values), {
-                    keepDefaultValues: true,
-                  });
-                }
-                draft.dismiss();
-              }}
-            >
-              Restore draft
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={ButtonVariant.GHOST}
-              onClick={draft.clear}
-            >
-              Discard
-            </Button>
-          </div>
+          <EditorDraftBanner
+            draft={draft.savedDraft}
+            outdated={isDraftOutdated(
+              draft.savedDraft,
+              recipe?.updatedAt ?? null,
+            )}
+            onRestore={restoreDraft}
+            onDiscard={draft.discard}
+          />
         )}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[200px_1fr]">
@@ -510,6 +465,19 @@ export function RecipeEditor({
           </div>
         </div>
       </form>
+      <RecipeConflictDialog
+        open={conflict !== null}
+        afterLostSave={lostSave}
+        onOpenChange={(open) => {
+          if (!open) setConflict(null);
+        }}
+        onOpenLatest={openLatest}
+        onSaveAnyway={() => {
+          const newer = conflict?.updatedAt ?? null;
+          setConflict(null);
+          save(newer);
+        }}
+      />
       {savedSourceUrl && (
         <RecipeRefreshDialog
           open={refreshOpen}

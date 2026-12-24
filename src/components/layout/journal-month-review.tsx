@@ -7,6 +7,7 @@ import { TopRecipesList } from "@/components/lists/top-recipes-list";
 import { JournalMonthNav } from "@/components/navigation/journal-month-nav";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
 import { getMonthReview } from "@/lib/server-actions/journal-month-actions";
 import { ButtonVariant } from "@/lib/types";
 import type { MonthReview } from "@/lib/types/journal-lookback-types";
@@ -68,11 +69,7 @@ export async function JournalMonthReview({
   const review = await getMonthReview(year, month);
 
   if (!review) {
-    return (
-      <p role="alert" className="text-destructive">
-        This month didn't load. Try again.
-      </p>
-    );
+    return <LoadError message="This month didn't load. Try again." />;
   }
 
   const { totals } = review;

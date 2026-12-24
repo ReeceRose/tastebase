@@ -29,14 +29,13 @@ import type { MeasurementUnit, TemperatureUnit } from "@/lib/types";
 import { ComponentSize } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const signUpSchema = z
+export const signUpSchema = z
   .object({
     name: z
       .string()
+      .trim()
       .min(1, "Name is required")
-      .min(2, "Name must be at least 2 characters")
-      .max(50, "Name must be less than 50 characters")
-      .regex(/^[a-zA-Z\s]+$/, "Name can only contain letters and spaces"),
+      .max(100, "Name must be 100 characters or fewer"),
     email: z
       .string()
       .min(1, "Email is required")

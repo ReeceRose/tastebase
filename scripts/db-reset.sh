@@ -17,11 +17,11 @@ NC='\033[0m' # No Color
 DB_FILE="tastebase.db"
 if [ -f "$DB_FILE" ]; then
     echo -e "${YELLOW}📋 Backing up current database...${NC}"
-    cp "$DB_FILE" "${DB_FILE}.backup.$(date +%Y%m%d_%H%M%S)"
+    bash scripts/db-backup.sh "$DB_FILE"
     echo -e "${GREEN}✅ Database backed up${NC}"
     
     echo -e "${YELLOW}🗑️  Removing existing database...${NC}"
-    rm "$DB_FILE"
+    rm -f "$DB_FILE" "$DB_FILE-wal" "$DB_FILE-shm"
     echo -e "${GREEN}✅ Database removed${NC}"
 else
     echo -e "${YELLOW}ℹ️  No existing database found${NC}"
@@ -53,7 +53,7 @@ echo -e "${GREEN}🎉 Database reset complete!${NC}"
 echo ""
 echo -e "${YELLOW}📊 Database Status:${NC}"
 echo "   • Database file: $DB_FILE"
-echo "   • Backup available in current directory"
+echo "   • Previous database saved in backups/"
 echo "   • Fresh migrations applied"
 echo "   • Sample recipe data loaded"
 echo ""

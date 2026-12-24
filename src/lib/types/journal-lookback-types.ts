@@ -67,6 +67,12 @@ export interface WallPhoto {
   recipeSlug: string | null;
 }
 
+export interface WallPhotosResult {
+  photos: WallPhoto[];
+  hasMore: boolean;
+  error: string | null;
+}
+
 export interface WallMonth {
   key: string;
   label: string;

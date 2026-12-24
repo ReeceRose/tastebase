@@ -4,6 +4,7 @@ import { unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp, { type Sharp } from "sharp";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
+import { isStoredImageName } from "@/lib/utils/stored-image-name";
 
 const logger = createOperationLogger("file-storage");
 
@@ -12,6 +13,7 @@ export const STORAGE_CONFIG = {
   uploadsDir: path.join(process.cwd(), "uploads"),
   recipeImagesDir: path.join(process.cwd(), "uploads", "recipe-images"),
   maxFileSize: 10 * 1024 * 1024, // 10MB
+  maxImageEdge: 2400,
   allowedMimeTypes: [
     "image/jpeg",
     "image/jpg",
@@ -120,9 +122,15 @@ function encodeAs(image: Sharp, extension: string, quality: number): Sharp {
   }
 }
 
-// Generate unique filename with extension
-function generateFilename(originalName: string): string {
-  const extension = path.extname(originalName).toLowerCase();
+// The extension comes from the file type, because names like "photo.jfif" or
+// "image" would be stored under a name the image route refuses to serve.
+function generateFilename(mimeType: string): string {
+  const extension =
+    mimeType === "image/png"
+      ? ".png"
+      : mimeType === "image/webp"
+        ? ".webp"
+        : ".jpg";
   const uniqueId = randomUUID();
   return `${uniqueId}${extension}`;
 }
@@ -137,7 +145,7 @@ export async function saveRecipeImage(
     return validation;
   }
 
-  const filename = generateFilename(file.name);
+  const filename = generateFilename(file.type);
   const filePath = path.join(STORAGE_CONFIG.recipeImagesDir, filename);
 
   try {
@@ -148,8 +156,11 @@ export async function saveRecipeImage(
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    const image = sharp(buffer);
-    const metadata = await image.metadata();
+    const source = sharp(buffer);
+    const metadata = await source.metadata();
+    // Phones store photos sideways with a rotation tag. Encoding drops the tag,
+    // so the pixels have to be turned first.
+    const image = source.clone().rotate();
 
     logger.info(
       {
@@ -170,11 +181,30 @@ export async function saveRecipeImage(
       }),
     );
 
+    const saveOriginal = async () => {
+      if (options.alreadyEncoded) {
+        await writeFile(filePath, buffer);
+        return {
+          width: metadata.width,
+          height: metadata.height,
+          size: file.size,
+        };
+      }
+      return encodeAs(
+        image.clone().resize({
+          width: STORAGE_CONFIG.maxImageEdge,
+          height: STORAGE_CONFIG.maxImageEdge,
+          fit: "inside",
+          withoutEnlargement: true,
+        }),
+        extension,
+        85,
+      ).toFile(filePath);
+    };
+
     // One input, every output written in parallel on libvips threads.
-    await Promise.all([
-      options.alreadyEncoded
-        ? writeFile(filePath, buffer)
-        : encodeAs(image.clone(), extension, 85).toFile(filePath),
+    const [original] = await Promise.all([
+      saveOriginal(),
       ...variantEntries.map(({ dimensions, variantFilename }) =>
         encodeAs(
           image.clone().resize(dimensions.width, dimensions.height, {
@@ -198,9 +228,9 @@ export async function saveRecipeImage(
       filename,
       originalName: file.name,
       mimeType: file.type,
-      fileSize: file.size,
-      width: metadata.width,
-      height: metadata.height,
+      fileSize: original.size,
+      width: original.width,
+      height: original.height,
       variants,
     };
 
@@ -226,6 +256,10 @@ export async function saveRecipeImage(
 
 // Delete recipe image and all variants
 export async function deleteRecipeImage(filename: string): Promise<boolean> {
+  if (!isStoredImageName(filename)) {
+    logger.warn({ filename }, "Refused to delete a file that isn't a photo");
+    return false;
+  }
   try {
     const filePath = path.join(STORAGE_CONFIG.recipeImagesDir, filename);
 
@@ -264,12 +298,9 @@ export async function deleteRecipeImage(filename: string): Promise<boolean> {
 
 // Get file path for serving
 export function getRecipeImagePath(filename: string, size?: ImageSize): string {
-  if (size) {
-    const baseName = path.parse(filename).name;
-    const extension = path.extname(filename);
-    const variantFilename = `${baseName}_${size}${extension}`;
-    return path.join(STORAGE_CONFIG.recipeImagesDir, variantFilename);
-  }
-
-  return path.join(STORAGE_CONFIG.recipeImagesDir, filename);
+  const { name, ext, base } = path.parse(filename);
+  return path.join(
+    STORAGE_CONFIG.recipeImagesDir,
+    size ? `${name}_${size}${ext}` : base,
+  );
 }

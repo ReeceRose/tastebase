@@ -13,6 +13,7 @@ import {
 import { deleteRecipe } from "@/lib/server-actions/recipe-actions";
 import { JournalEntryKind, JournalFilter } from "@/lib/types";
 import type { JournalEntryInput } from "@/lib/types/journal-types";
+import { dayKeyIn } from "@/lib/utils/time-zone";
 
 const deletedFiles = vi.hoisted(() => [] as string[]);
 
@@ -37,11 +38,25 @@ vi.mock("@/lib/auth/auth", () => ({
   },
 }));
 
-vi.mock("@/lib/file-storage", () => ({
+vi.mock("@/lib/file-storage", async (original) => ({
+  ...(await original<typeof import("@/lib/file-storage")>()),
   deleteRecipeImage: async (filename: string) => {
     deletedFiles.push(filename);
     return true;
   },
+}));
+
+const missingFiles = vi.hoisted(() => new Set<string>());
+
+vi.mock("@/lib/file-storage/media-files", async (original) => ({
+  ...(await original<typeof import("@/lib/file-storage/media-files")>()),
+  storedImageExists: async (filename: string) => !missingFiles.has(filename),
+}));
+
+const viewer = vi.hoisted(() => ({ zone: "UTC" }));
+
+vi.mock("@/lib/utils/request-time-zone", () => ({
+  getRequestTimeZone: async () => viewer.zone,
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -84,6 +99,8 @@ describe("journal actions", () => {
   beforeEach(async () => {
     session.userId = "user-1";
     deletedFiles.length = 0;
+    missingFiles.clear();
+    viewer.zone = "UTC";
     await db.delete(journalEntries);
     await db.delete(recipes);
     await db.delete(users);
@@ -131,6 +148,75 @@ describe("journal actions", () => {
     });
     await saveJournalEntry(cookedEntry());
     expect(await db.select().from(recipeCooks)).toHaveLength(1);
+  });
+
+  it("counts tonight's cook apart from last night's", async () => {
+    viewer.zone = "America/Toronto";
+    await db.insert(recipeCooks).values({
+      id: "cook-1",
+      recipeId: "lasagna",
+      userId: "user-1",
+      cookedAt: new Date("2026-11-01T01:00:00.000Z"),
+    });
+    await saveJournalEntry(cookedEntry());
+    expect(await db.select().from(recipeCooks)).toHaveLength(2);
+  });
+
+  it("keeps a cook on its own day far from UTC", async () => {
+    viewer.zone = "Pacific/Auckland";
+    await saveJournalEntry(cookedEntry());
+    const [cook] = await db.select().from(recipeCooks);
+    expect(dayKeyIn(cook.cookedAt, viewer.zone)).toBe("2026-11-01");
+  });
+
+  it("moves the cook when the recipe or day is corrected", async () => {
+    await saveJournalEntry(cookedEntry());
+    await saveJournalEntry(
+      cookedEntry({
+        id: await onlyEntryId(),
+        recipes: [SALAD],
+        happenedOn: "2026-11-03",
+      }),
+    );
+    const cooks = await db.select().from(recipeCooks);
+    expect(cooks.map((cook) => cook.recipeId)).toEqual(["salad"]);
+    expect(dayKeyIn(cooks[0].cookedAt, "UTC")).toBe("2026-11-03");
+  });
+
+  it("takes back its cook when deleted, but not cook mode's", async () => {
+    await db.insert(recipeCooks).values({
+      id: "cook-mode",
+      recipeId: "lasagna",
+      userId: "user-1",
+      cookedAt: new Date("2026-10-20T18:00:00.000Z"),
+    });
+    await saveJournalEntry(cookedEntry());
+    expect(await db.select().from(recipeCooks)).toHaveLength(2);
+    await deleteJournalEntry(await onlyEntryId());
+    const cooks = await db.select().from(recipeCooks);
+    expect(cooks.map((cook) => cook.id)).toEqual(["cook-mode"]);
+  });
+
+  it("won't save a photo whose file is gone", async () => {
+    missingFiles.add("first.jpg");
+    const result = await saveJournalEntry(cookedEntry());
+    expect(result.success).toBe(false);
+    expect(await db.select().from(journalEntries)).toHaveLength(0);
+  });
+
+  it("hides the title of a private recipe from everyone else", async () => {
+    await db
+      .update(recipes)
+      .set({ isPublic: true })
+      .where(eq(recipes.id, "lasagna"));
+    await saveJournalEntry(cookedEntry({ recipes: [LASAGNA, SALAD] }));
+
+    session.userId = "user-2";
+    const { entries } = await getRecipeJournal("lasagna");
+    expect(entries[0].recipes.map((recipe) => recipe.title)).toEqual([
+      "Lasagna",
+      "A private recipe",
+    ]);
   });
 
   it("keeps notes without a recipe and filters by kind", async () => {

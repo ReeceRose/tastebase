@@ -18,3 +18,17 @@ export function resolveTimeZone(zone: string | null): string {
 export function dayKeyIn(date: Date, zone: string): string {
   return new Date(date).toLocaleDateString("en-CA", { timeZone: zone });
 }
+
+// Midday on a calendar day in a time zone, so the moment falls on that day
+// for people living there. Two passes settle any daylight saving change.
+export function noonIn(day: string, zone: string): Date {
+  const target = Date.parse(`${day}T12:00:00.000Z`);
+  let moment = target;
+  for (let pass = 0; pass < 2; pass++) {
+    const shown = new Date(moment)
+      .toLocaleString("sv-SE", { timeZone: zone })
+      .replace(" ", "T");
+    moment += target - Date.parse(`${shown}.000Z`);
+  }
+  return new Date(moment);
+}

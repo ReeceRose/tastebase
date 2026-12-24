@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { KeyboardShortcutProvider } from "@/components/layout/keyboard-shortcut-provider";
 import { TimeZoneCookie } from "@/components/layout/time-zone-cookie";
 import { GlobalSearchModal } from "@/components/modals/global-search-modal";
 import { AppSidebar } from "@/components/navigation/app-sidebar";
 import { AppTopbar } from "@/components/navigation/app-topbar";
+import { LibraryReturnTracker } from "@/components/navigation/library-return";
 import { MobileTabBar } from "@/components/navigation/mobile-tab-bar";
 import { NavCountsProvider } from "@/components/navigation/nav-counts-provider";
 import { GlobalShortcuts } from "@/components/navigation/shortcut-actions";
@@ -40,6 +41,9 @@ export function AppShell({
       <KeyboardShortcutProvider settings={shortcuts}>
         <GlobalShortcuts onOpenSearch={() => setSearchOpen(true)} />
         <TimeZoneCookie />
+        <Suspense fallback={null}>
+          <LibraryReturnTracker />
+        </Suspense>
         <div className="flex min-h-dvh bg-background">
           <AppSidebar counts={counts} household={household} />
           <div className="flex min-w-0 flex-1 flex-col">

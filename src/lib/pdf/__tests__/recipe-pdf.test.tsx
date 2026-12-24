@@ -158,6 +158,7 @@ const recipe: RecipeWithRelations = {
   notes: [],
   tags: [],
   author: { id: "user", name: "Sam" },
+  averageRating: null,
 };
 
 beforeAll(async () => {

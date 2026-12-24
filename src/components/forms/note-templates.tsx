@@ -21,6 +21,7 @@ import {
 } from "@/lib/server-actions/template-actions";
 import { SortOrder } from "@/lib/types";
 import type { TemplateWithMeta } from "@/lib/types/template-types";
+import { copyText } from "@/lib/utils/copy-text";
 
 export interface NoteTemplate {
   id: string;
@@ -196,9 +197,12 @@ export function NoteTemplates({
     }
   };
 
-  const copyTemplate = (template: NoteTemplate | TemplateWithMeta) => {
-    navigator.clipboard.writeText(template.content);
-    toast.success("Template copied to clipboard");
+  const copyTemplate = async (template: NoteTemplate | TemplateWithMeta) => {
+    if (await copyText(template.content)) {
+      toast.success("Template copied");
+    } else {
+      toast.error("Couldn't copy the template");
+    }
   };
 
   return (

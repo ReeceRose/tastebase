@@ -1,8 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { CircleMotif, TILE_MOTIF_MOTION } from "@/components/ui/circle-motif";
+import { RecipeImageSize } from "@/lib/types";
 import type { RecipeListTileData } from "@/lib/types/recipe-types";
 import { cn } from "@/lib/utils";
+import { recipeImageUrl } from "@/lib/utils/recipe-image-url";
 import { swatchClasses } from "@/lib/utils/swatches";
 
 interface ListTileProps {
@@ -26,7 +28,7 @@ export function ListTile({ list }: ListTileProps) {
       {list.photoFilename ? (
         <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-black/10">
           <Image
-            src={`/api/recipes/images/${list.photoFilename}`}
+            src={recipeImageUrl(list.photoFilename, RecipeImageSize.MEDIUM)}
             alt=""
             fill
             className="object-cover transition-[scale] duration-500 ease-out motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105"
@@ -47,7 +49,7 @@ export function ListTile({ list }: ListTileProps) {
         <h3 className="text-[19px] leading-[1.05] font-extrabold tracking-[-0.02em] wrap-break-word sm:text-tile">
           {list.name}
         </h3>
-        <p className="mt-1 text-meta opacity-85">{label}</p>
+        <p className="mt-1 text-meta">{label}</p>
         {!list.photoFilename && list.previewTitles.length > 0 && (
           <ul className="mt-auto space-y-0.5 pt-4 pr-14 text-sm">
             {list.previewTitles.map((title) => (

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { db } from "@/db";
 import { userSearchHistory } from "@/db/schema.recipes";
@@ -75,45 +75,6 @@ export async function clearSearchHistory(): Promise<{
   } catch (error) {
     logError(logger, "Failed to clear search history", error);
     return { success: false, error: "Failed to clear search history" };
-  }
-}
-
-export async function deleteSearchHistoryEntry(query: string): Promise<{
-  success: boolean;
-  error?: string;
-}> {
-  try {
-    const normalizedQuery = query.trim().toLowerCase();
-    if (!normalizedQuery) {
-      return { success: false, error: "Query is required" };
-    }
-
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-
-    if (!session?.user?.id) {
-      return { success: false, error: "Authentication required" };
-    }
-
-    await db
-      .delete(userSearchHistory)
-      .where(
-        and(
-          eq(userSearchHistory.userId, session.user.id),
-          eq(userSearchHistory.query, normalizedQuery),
-        ),
-      );
-
-    logger.info(
-      { userId: session.user.id, query: normalizedQuery },
-      "Deleted search history entry",
-    );
-
-    return { success: true };
-  } catch (error) {
-    logError(logger, "Failed to delete search history entry", error, { query });
-    return { success: false, error: "Failed to delete search history entry" };
   }
 }
 

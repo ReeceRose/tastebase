@@ -1,11 +1,13 @@
 import { type FileHandle, open, stat } from "node:fs/promises";
 import { type NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth/auth";
 import {
   getRecipeVideoPath,
   isVideoFilename,
   videoMimeTypeFor,
 } from "@/lib/file-storage/videos";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
+import { canViewVideo } from "@/lib/search/media-visibility";
 
 const logger = createOperationLogger("video-api");
 
@@ -79,6 +81,14 @@ export async function GET(
   }
 
   try {
+    const session = await auth.api.getSession({ headers: request.headers });
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!(await canViewVideo(filename, session.user.id))) {
+      return NextResponse.json({ error: "Video not found" }, { status: 404 });
+    }
+
     const filePath = getRecipeVideoPath(filename);
     const info = await stat(filePath).catch(() => null);
     if (!info?.isFile() || info.size === 0) {
@@ -88,7 +98,7 @@ export async function GET(
     const headers = new Headers({
       "Content-Type": videoMimeTypeFor(filename),
       "Accept-Ranges": "bytes",
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cache-Control": "private, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
     });
 

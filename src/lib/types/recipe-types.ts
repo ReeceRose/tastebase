@@ -8,7 +8,6 @@ import type {
   recipeVideos,
 } from "@/db/schema.recipes";
 import type {
-  ActivityKind,
   EditorMediaKind,
   HouseholdMember,
   LibraryScope,
@@ -57,6 +56,7 @@ export interface RecipeWithRelations extends Recipe {
   notes: RecipeNoteWithAuthor[];
   tags: RecipeTag[];
   author: RecipeAuthor;
+  averageRating: number | null;
 }
 
 export interface RecipeListItem extends Recipe {
@@ -113,25 +113,6 @@ export interface RecipeFormData {
   tags?: string[];
 }
 
-export interface CreateRecipeData {
-  title: string;
-  description?: string;
-  servings?: number;
-  prepTimeMinutes?: number;
-  cookTimeMinutes?: number;
-  totalTimeMinutes?: number;
-  difficulty?: RecipeDifficulty;
-  cuisine?: string;
-  sourceUrl?: string;
-  sourceName?: string;
-  videoUrl?: string;
-  extraNotes?: string;
-  isPublic?: boolean;
-  ingredients: RecipeIngredient[];
-  instructions: RecipeInstruction[];
-  tags?: string[];
-}
-
 export interface RecipeSearchParams {
   query?: string;
   tags?: string[];
@@ -141,7 +122,6 @@ export interface RecipeSearchParams {
   maxTotalTime?: number;
   authorId?: string;
   recipeIds?: string[];
-  recordHistory?: boolean;
   servings?: number;
   cuisine?: string[];
   isPublic?: boolean;
@@ -162,42 +142,10 @@ export interface RecipeSearchParams {
   offset?: number;
 }
 
-export interface RecipeWithDetails extends Recipe {
-  ingredients: RecipeIngredient[];
-  instructions: RecipeInstruction[];
-  images: RecipeImage[];
-  notes: RecipeNote[];
-  tags: RecipeTag[];
-  user?: {
-    id: string;
-    name?: string | null;
-    email: string;
-  };
-  userName?: string | null;
-  userEmail?: string;
-}
-
+// Ids in sort order; pages load the recipes they show from these.
 export interface RecipeSearchResult {
-  recipes: RecipeWithDetails[];
+  ids: string[];
   total: number;
-  hasMore: boolean;
-  filters: {
-    cuisines: string[];
-    difficulties: string[];
-    tags: RecipeTag[];
-  };
-  searchTime?: number;
-}
-
-export interface RecipeListSearchResult {
-  recipes: RecipeListItem[];
-  total: number;
-  hasMore: boolean;
-  filters?: {
-    cuisines: string[];
-    difficulties: string[];
-    tags: RecipeTag[];
-  };
 }
 
 export interface RecipeAuthor {
@@ -233,21 +181,6 @@ export interface NavCounts {
   favourites: number;
 }
 
-export interface ActivityRecipe {
-  slug: string;
-  title: string;
-  swatch: RecipeSwatch;
-}
-
-export interface HouseActivityItem {
-  id: string;
-  kind: ActivityKind;
-  actor: RecipeAuthor;
-  recipe: ActivityRecipe;
-  at: Date;
-  excerpt: string | null;
-}
-
 export interface LibraryFilters {
   scope: LibraryScope;
   query: string | null;
@@ -268,6 +201,14 @@ export interface LibraryResult {
   recipes: RecipeSummary[];
   total: number;
   hasMore: boolean;
+  error: string | null;
+}
+
+// error is set when the recipes couldn't be read, so an empty list only ever
+// means there are none.
+export interface RecipeSummariesResult {
+  recipes: RecipeSummary[];
+  error: string | null;
 }
 
 export interface LibraryFacets {
@@ -287,6 +228,8 @@ export type LibraryFilterUpdate = Partial<LibraryFilters>;
 
 export interface RecipeCookSummary {
   count: number;
+  // How many different people have cooked it
+  people: number;
   lastCookedAt: Date | null;
   lastCookedBy: RecipeAuthor | null;
 }
@@ -363,9 +306,52 @@ export interface PendingVideo {
 // Its steps come from the editor's photo tags like any other video.
 export type PendingVideoEmbed = Omit<ImportedVideoEmbed, "stepNumber">;
 
-export interface RecipeDraftSnapshot {
+// Photos and videos stored on the server that no recipe has yet.
+export interface PendingMedia {
+  images: PendingImage[];
+  videos: PendingVideo[];
+  embeds: PendingVideoEmbed[];
+}
+
+export interface RecipeDraftContent {
   values: RecipeEditorValues;
+  media: PendingMedia;
+  // The id a new recipe is created with, so saving a restored draft can't
+  // make a second copy of a recipe that did reach the server.
+  newRecipeId: string | null;
+  // The saved recipe's updatedAt when the editor opened.
+  baseUpdatedAt: string | null;
+}
+
+export interface RecipeDraftSnapshot extends RecipeDraftContent {
   savedAt: string;
+}
+
+export interface StoredRecipeDraft {
+  storageKey: string;
+  snapshot: RecipeDraftSnapshot;
+}
+
+export interface RecipeSaveConflict {
+  slug: string;
+  updatedAt: Date;
+}
+
+export interface RecipeCreateResult {
+  success: boolean;
+  data?: Recipe;
+  // The recipe was already created with this id by an earlier attempt, and
+  // nothing in this request was saved.
+  alreadyExisted?: boolean;
+  error?: string;
+}
+
+export interface RecipeUpdateResult {
+  success: boolean;
+  data?: Recipe;
+  // Set when the recipe changed after the editor loaded it.
+  conflict?: RecipeSaveConflict;
+  error?: string;
 }
 
 // Saved without nutrition when every value was left blank.
@@ -399,6 +385,16 @@ export interface RecipeListTileData {
   recipeCount: number;
   previewTitles: string[];
   photoFilename: string | null;
+}
+
+export interface TagTilesResult {
+  tags: TagTileData[];
+  error: string | null;
+}
+
+export interface RecipeListsResult {
+  lists: RecipeListTileData[];
+  error: string | null;
 }
 
 export interface RecipeListDetail {

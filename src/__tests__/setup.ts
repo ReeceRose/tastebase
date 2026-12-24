@@ -1,4 +1,4 @@
-import "@testing-library/jest-dom";
+import "@testing-library/jest-dom/vitest";
 import "vitest-canvas-mock";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
@@ -27,7 +27,6 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
-// Mock environment variables
 // Mock environment variables
 // @ts-expect-error - Setting NODE_ENV for test environment
 process.env.NODE_ENV = "test";
@@ -61,47 +60,5 @@ afterEach(() => {
 afterAll(() => {
   server.close();
 });
-
-// Global test utilities
-global.testUtils = {
-  // Helper to create mock user
-  mockUser: (overrides = {}) => ({
-    id: "test_user_id",
-    email: "test@example.com",
-    name: "Test User",
-    subscriptionStatus: "none",
-    subscriptionPlan: null,
-    isAdmin: false,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    ...overrides,
-  }),
-
-  // Helper to create mock organization
-  mockOrganization: (overrides = {}) => ({
-    id: "test_org_id",
-    name: "Test Organization",
-    slug: "test-org",
-    subscriptionStatus: "none",
-    subscriptionPlan: null,
-    memberLimit: null,
-    isActive: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    ...overrides,
-  }),
-
-  // Helper to wait for async operations
-  waitFor: (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
-};
-
-// Extend global namespace for TypeScript
-declare global {
-  var testUtils: {
-    mockUser: (overrides?: Record<string, unknown>) => unknown;
-    mockOrganization: (overrides?: Record<string, unknown>) => unknown;
-    waitFor: (ms: number) => Promise<void>;
-  };
-}
 
 export { server };

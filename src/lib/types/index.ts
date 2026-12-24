@@ -4,7 +4,6 @@ export * from "@/lib/types/storage-types";
 
 import type { User } from "@/db/schema.base";
 import type { Recipe } from "@/db/schema.recipes";
-import type { RecipeShareSettings } from "@/lib/sharing/recipe-sharing-types";
 
 // User preference enums
 export enum TemperatureUnit {
@@ -22,13 +21,6 @@ export enum RecipeDifficulty {
   EASY = "easy",
   MEDIUM = "medium",
   HARD = "hard",
-}
-
-// Sharing/visibility enums
-export enum SharingType {
-  PRIVATE = "private",
-  LINK = "link",
-  PUBLIC = "public",
 }
 
 // UI component variant enums
@@ -70,32 +62,6 @@ export enum ComponentSize {
   LG = "lg",
 }
 
-// Rating variant enum
-export enum RatingVariant {
-  DEFAULT = "default",
-  COMPACT = "compact",
-  INLINE = "inline",
-  DETAILED = "detailed",
-}
-
-// Form field types
-export enum FormFieldType {
-  TEXT = "text",
-  NUMBER = "number",
-  EMAIL = "email",
-  URL = "url",
-  TEXTAREA = "textarea",
-}
-
-// File/export format enums
-export enum ExportFormat {
-  JSON = "json",
-  MARKDOWN = "markdown",
-  PLAINTEXT = "plaintext",
-  PDF = "pdf",
-  RECIPE_CARD = "recipe-card",
-}
-
 export enum RecipePdfStyle {
   PRINTER = "printer",
   DEVICE = "device",
@@ -105,14 +71,6 @@ export enum RecipePdfScreen {
   PHONE = "phone",
   TABLET = "tablet",
   LAPTOP = "laptop",
-}
-
-// Permission levels
-export enum PermissionLevel {
-  VIEW = "view",
-  COMMENT = "comment",
-  EDIT = "edit",
-  ADMIN = "admin",
 }
 
 // Theme enum
@@ -222,8 +180,17 @@ export interface HouseholdMember {
 export enum ActivityKind {
   ADDED = "added",
   NOTE = "note",
-  COOKED = "cooked",
-  EDITED = "edited",
+}
+
+// Why Home suggests a recipe for dinner
+export enum DinnerReason {
+  QUICK = "quick",
+  OLD_FAVOURITE = "old-favourite",
+  NOT_LATELY = "not-lately",
+  FAVOURITE = "favourite",
+  NEW_FROM_HOUSE = "new-from-house",
+  UNTRIED = "untried",
+  COLLECTION = "collection",
 }
 
 // Navigation count keys
@@ -284,10 +251,23 @@ export enum JournalEntryKind {
   NOTE = "note",
 }
 
+export enum HouseFeedKind {
+  ENTRY = "entry",
+  NOTE = "note",
+}
+
+// The ids of the headings the recipe page's jump links go to
+export enum RecipeSectionId {
+  INGREDIENTS = "ingredients-title",
+  METHOD = "method-title",
+  HOUSE = "house-notes-title",
+}
+
 export enum JournalFilter {
   ALL = "all",
   COOKED = "cooked",
   NOTES = "notes",
+  EVERYONE = "everyone",
 }
 
 export enum RecipeEditorMode {
@@ -342,6 +322,26 @@ export enum MenuPrintTheme {
   MARKET = "market",
 }
 
+export enum WakeLockStatus {
+  PENDING = "pending",
+  ON = "on",
+  UNAVAILABLE = "unavailable",
+}
+
+export enum LeaveCookingReason {
+  EXIT = "exit",
+  FINISH = "finish",
+}
+
+// The sizes the recipe image route serves
+export enum RecipeImageSize {
+  THUMBNAIL = "thumbnail",
+  SMALL = "small",
+  MEDIUM = "medium",
+  LARGE = "large",
+  ORIGINAL = "original",
+}
+
 export enum MenuPdfKind {
   MENU = "menu",
   PREP = "prep",
@@ -377,9 +377,4 @@ export type UserPreferencesSubset = Pick<
 export type RecipeDisplayInfo = Pick<
   Recipe,
   "title" | "description" | "cuisine"
->;
-// Common Omit patterns
-export type ShareSettingsInput = Omit<
-  RecipeShareSettings,
-  "id" | "recipeId" | "userId" | "createdAt" | "updatedAt"
 >;

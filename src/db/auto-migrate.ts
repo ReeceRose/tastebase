@@ -1,3 +1,4 @@
+import { backUpBeforeMigrating } from "@/db/migration-backup";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
 
 const logger = createOperationLogger("auto-migration");
@@ -23,10 +24,19 @@ export async function runMigrations() {
       );
       const sqlite = new Database(databasePath);
       const db = drizzle(sqlite);
+      const migrationsFolder = "./src/db/migrations";
 
-      await migrate(db, { migrationsFolder: "./src/db/migrations" });
-
-      sqlite.close();
+      try {
+        const backup = await backUpBeforeMigrating(
+          sqlite,
+          databasePath,
+          migrationsFolder,
+        );
+        if (backup) logger.info({ backup }, "Backed up before upgrading");
+        migrate(db, { migrationsFolder });
+      } finally {
+        sqlite.close();
+      }
       logger.info("Auto migrations completed successfully");
     } catch (error) {
       logError(logger, "Auto migration failed", error);

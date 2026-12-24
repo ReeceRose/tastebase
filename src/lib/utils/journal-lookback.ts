@@ -11,9 +11,10 @@ import { dayKeyIn } from "@/lib/utils/time-zone";
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const OLD_FAVOURITE_GAP_DAYS = 45;
 export const OLD_FAVOURITE_MIN_COOKS = 2;
-export const WALL_PHOTO_LIMIT = 600;
+export const WALL_PHOTO_PAGE_SIZE = 120;
 export const TOP_RECIPE_COUNT = 5;
 export const HIGHLIGHT_COUNT = 3;
+export const HIGHLIGHT_MIN_RATING = 4;
 export const HEAT_LEVELS = 4;
 
 function dayToUtc(day: string): number {

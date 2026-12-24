@@ -1,12 +1,13 @@
 "use server";
 
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { headers } from "next/headers";
 import { db } from "@/db";
 import { recipes, recipeViews } from "@/db/schema.recipes";
 import { auth } from "@/lib/auth/auth";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
+import { visibleTo } from "@/lib/search/recipe-summaries";
 
 const logger = createOperationLogger("recipe-tracking-actions");
 
@@ -19,11 +20,11 @@ export async function trackRecipeView(recipeId: string) {
       return { success: false, error: "Authentication required" };
     }
 
-    // Verify recipe exists
+    // Verify recipe exists and this person can see it
     const recipeExists = await db
       .select({ id: recipes.id })
       .from(recipes)
-      .where(eq(recipes.id, recipeId))
+      .where(and(eq(recipes.id, recipeId), visibleTo(session.user.id)))
       .limit(1);
 
     if (!recipeExists.length) {
@@ -106,11 +107,7 @@ export async function getRecentlyViewedRecipes(limit: number = 10) {
       .where(
         and(
           eq(recipeViews.userId, session.user.id),
-          // Only show recent views that are still accessible (public or user's own)
-          or(
-            eq(recipes.isPublic, true), // Public recipes from anyone
-            eq(recipes.userId, session.user.id), // User's own recipes
-          ),
+          visibleTo(session.user.id),
         ),
       )
       .orderBy(desc(recipeViews.viewedAt))

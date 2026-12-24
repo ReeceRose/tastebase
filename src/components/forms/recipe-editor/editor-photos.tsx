@@ -13,6 +13,7 @@ import { EditorPhotoSuggestions } from "@/components/forms/recipe-editor/editor-
 import { EditorPhotoTagPicker } from "@/components/forms/recipe-editor/editor-photo-tag-picker";
 import { EditorPhotoTile } from "@/components/forms/recipe-editor/editor-photo-tile";
 import { EditorVideos } from "@/components/forms/recipe-editor/editor-videos";
+import { DeleteMediaDialog } from "@/components/modals/delete-media-dialog";
 import { ImageUpload } from "@/components/recipe-images/image-upload";
 import {
   attachImageToRecipe,
@@ -20,7 +21,7 @@ import {
   getRecipeImages,
   reorderRecipeImages,
 } from "@/lib/server-actions/recipe-image-actions";
-import { EditorSection } from "@/lib/types";
+import { EditorMediaKind, EditorSection } from "@/lib/types";
 import type {
   ImportedVideo,
   ImportedVideoEmbed,
@@ -104,6 +105,7 @@ export function EditorPhotos({
   const [isWorking, startWork] = useTransition();
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const { control, getValues, setValue } = useFormContext<RecipeEditorValues>();
   const instructions = useWatch({ control, name: "instructions" });
   const photoTags = useWatch({ control, name: "photoTags" }) ?? [];
@@ -137,8 +139,8 @@ export function EditorPhotos({
     );
 
   const refresh = async (id: string) => {
-    const result = await getRecipeImages(id);
-    if (result.success && result.data) onImagesChange(result.data);
+    const result = await getRecipeImages(id).catch(() => null);
+    if (result?.success && result.data) onImagesChange(result.data);
   };
 
   const handleUpload = (file: UploadedFile) => {
@@ -165,9 +167,9 @@ export function EditorPhotos({
         height: next.height ?? undefined,
         altText: title || undefined,
         isHero: images.length === 0,
-      });
-      if (!result.success) {
-        toast.error(result.error || "That photo didn't attach. Try again.");
+      }).catch(() => null);
+      if (!result?.success) {
+        toast.error(result?.error || "That photo didn't attach. Try again.");
         return;
       }
       await refresh(recipeId);
@@ -182,9 +184,10 @@ export function EditorPhotos({
       const result = await reorderRecipeImages(
         recipeId,
         next.map((image) => image.id),
-      );
-      if (!result.success) {
-        toast.error(result.error || "Couldn't reorder the photos");
+      ).catch(() => null);
+      if (!result?.success) {
+        toast.error(result?.error || "Couldn't reorder the photos");
+        onImagesChange(images);
       }
       await refresh(recipeId);
     });
@@ -193,11 +196,12 @@ export function EditorPhotos({
   const removeSaved = (imageId: string) => {
     if (!recipeId) return;
     startWork(async () => {
-      const result = await deleteRecipeImage(imageId);
-      if (!result.success) {
-        toast.error(result.error || "That photo didn't delete. Try again.");
+      const result = await deleteRecipeImage(imageId).catch(() => null);
+      if (!result?.success) {
+        toast.error(result?.error || "That photo didn't delete. Try again.");
         return;
       }
+      onImagesChange(images.filter((image) => image.id !== imageId));
       await refresh(recipeId);
     });
   };
@@ -208,7 +212,7 @@ export function EditorPhotos({
         src: `/api/recipes/images/${image.filename}`,
         alt: image.altText || "",
         move: (to: number) => moveSaved(index, to),
-        remove: () => removeSaved(image.id),
+        remove: () => setDeletingId(image.id),
       }))
     : pending.map((image, index) => ({
         key: image.filename,
@@ -304,6 +308,17 @@ export function EditorPhotos({
         onUploadComplete={handleUpload}
         onUploadError={(error) => toast.error(error)}
         maxFiles={8}
+      />
+
+      <DeleteMediaDialog
+        kind={EditorMediaKind.PHOTO}
+        open={deletingId !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeletingId(null);
+        }}
+        onConfirm={() => {
+          if (deletingId) removeSaved(deletingId);
+        }}
       />
     </EditorSectionCard>
   );

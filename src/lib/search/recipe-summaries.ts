@@ -47,6 +47,8 @@ function selectSummaries() {
 
 type SummaryRow = Awaited<ReturnType<typeof selectSummaries>>[number];
 
+// The one rule for which recipes someone can see: their own and shared ones,
+// never archived ones.
 export function visibleTo(userId: string): SQL {
   return and(
     eq(recipes.isArchived, false),

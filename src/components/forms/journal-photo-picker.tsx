@@ -1,6 +1,7 @@
 "use client";
 
 import { ImagePlus, Loader2, X } from "lucide-react";
+import { nanoid } from "nanoid";
 import Image from "next/image";
 import { useId, useRef, useState } from "react";
 import { uploadRecipeImage } from "@/lib/server-actions/recipe-image-actions";
@@ -46,7 +47,7 @@ export function JournalPhotoPicker({
     }
     if (chosen.length === 0) return;
 
-    const queued = chosen.map((file) => ({ file, id: crypto.randomUUID() }));
+    const queued = chosen.map((file) => ({ file, id: nanoid() }));
     setPending((current) => [...current, ...queued.map((item) => item.id)]);
     onUploadingChange(true);
     for (const { file, id } of queued) {

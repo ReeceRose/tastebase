@@ -1,7 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
+import { RecipeImageSize } from "@/lib/types";
 import type { RecipeCookCount } from "@/lib/types/journal-lookback-types";
 import { cn } from "@/lib/utils";
+import { recipeImageUrl } from "@/lib/utils/recipe-image-url";
 import { swatchClasses } from "@/lib/utils/swatches";
 
 interface TopRecipesListProps {
@@ -32,7 +34,10 @@ export function TopRecipesList({ recipes }: TopRecipesListProps) {
               >
                 {recipe.heroImage && (
                   <Image
-                    src={`/api/recipes/images/${recipe.heroImage.filename}`}
+                    src={recipeImageUrl(
+                      recipe.heroImage.filename,
+                      RecipeImageSize.THUMBNAIL,
+                    )}
                     alt=""
                     fill
                     sizes="48px"

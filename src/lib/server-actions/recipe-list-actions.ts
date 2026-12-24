@@ -19,6 +19,7 @@ import type {
   RecipeListDetail,
   RecipeListInput,
   RecipeListOption,
+  RecipeListsResult,
   RecipeListTileData,
 } from "@/lib/types/recipe-types";
 import { isNextRedirectError } from "@/lib/utils";
@@ -59,7 +60,7 @@ async function findOwnedList(listId: string, userId: string) {
   return list ?? null;
 }
 
-export async function getRecipeLists(): Promise<RecipeListTileData[]> {
+export async function getRecipeLists(): Promise<RecipeListsResult> {
   try {
     const user = await getAuthenticatedUser();
     const lists = await db
@@ -72,7 +73,7 @@ export async function getRecipeLists(): Promise<RecipeListTileData[]> {
       .where(eq(recipeCollections.userId, user.id))
       .orderBy(asc(recipeCollections.sortOrder), asc(recipeCollections.name));
 
-    if (lists.length === 0) return [];
+    if (lists.length === 0) return { lists: [], error: null };
 
     const items = await db
       .select({
@@ -110,7 +111,7 @@ export async function getRecipeLists(): Promise<RecipeListTileData[]> {
       }
     }
 
-    return lists.map((list) => ({
+    const tiles = lists.map((list) => ({
       id: list.id,
       href: `/recipes/lists/${list.id}`,
       name: list.name,
@@ -119,14 +120,15 @@ export async function getRecipeLists(): Promise<RecipeListTileData[]> {
       previewTitles: titles.get(list.id) ?? [],
       photoFilename: photos.get(list.id) ?? null,
     }));
+    return { lists: tiles, error: null };
   } catch (error) {
     if (isNextRedirectError(error)) throw error;
     logError(logger, "Failed to load recipe lists", error);
-    return [];
+    return { lists: [], error: "Your lists didn't load. Try again." };
   }
 }
 
-export async function getFavouritesTile(): Promise<RecipeListTileData> {
+export async function getFavouritesTile(): Promise<RecipeListTileData | null> {
   const tile: RecipeListTileData = {
     id: "favourites",
     href: "/recipes/favourites",
@@ -156,10 +158,12 @@ export async function getFavouritesTile(): Promise<RecipeListTileData> {
   } catch (error) {
     if (isNextRedirectError(error)) throw error;
     logError(logger, "Failed to load favourites tile", error);
-    return tile;
+    return null;
   }
 }
 
+// Null means there's no such list. A failed read is thrown instead, so it
+// reaches the error page and not "not found".
 export async function getRecipeList(
   listId: string,
 ): Promise<RecipeListDetail | null> {
@@ -176,7 +180,7 @@ export async function getRecipeList(
   } catch (error) {
     if (isNextRedirectError(error)) throw error;
     logError(logger, "Failed to load recipe list", error, { listId });
-    return null;
+    throw new Error("That list didn't load. Try again.");
   }
 }
 
@@ -398,12 +402,15 @@ export async function setRecipeInList(
         .where(itemWhere)
         .limit(1);
       if (!existing) {
-        await db.insert(recipeCollectionItems).values({
-          id: nanoid(),
-          collectionId: listId,
-          recipeId,
-          addedAt: new Date(),
-        });
+        await db
+          .insert(recipeCollectionItems)
+          .values({
+            id: nanoid(),
+            collectionId: listId,
+            recipeId,
+            addedAt: new Date(),
+          })
+          .onConflictDoNothing();
       }
     }
 

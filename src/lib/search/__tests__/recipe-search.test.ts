@@ -1,16 +1,20 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { users } from "@/db/schema.base";
+import { journalEntries, journalEntryRecipes } from "@/db/schema.journal";
 import {
   recipeIngredients,
   recipeInstructions,
+  recipeNotes,
   recipes,
   recipeTagRelations,
   recipeTags,
 } from "@/db/schema.recipes";
+import { averageRatingFor } from "@/lib/search/recipe-ratings";
 import { searchRecipes } from "@/lib/search/recipe-search";
 import { parseSearchTerms } from "@/lib/search/recipe-text-search";
-import { SortOrder } from "@/lib/types";
+import { JournalEntryKind, SortOrder } from "@/lib/types";
 
 vi.mock("@/db", async () => {
   const { default: Database } = await import("better-sqlite3");
@@ -97,11 +101,10 @@ async function search(query: string) {
     query,
     sortBy: "relevance",
     sortOrder: SortOrder.DESC,
-    recordHistory: false,
     limit: 20,
     offset: 0,
   });
-  return result.recipes.map((recipe) => recipe.id);
+  return result.ids;
 }
 
 describe("parseSearchTerms", () => {
@@ -165,5 +168,153 @@ describe("searchRecipes text search", () => {
     await seed();
 
     expect(await search("secret")).toEqual([]);
+  });
+});
+
+describe("searchRecipes results", () => {
+  const base = {
+    sortBy: "createdAt",
+    sortOrder: SortOrder.DESC,
+    limit: 20,
+    offset: 0,
+  } as const;
+
+  it("returns a page of ids and the full total", async () => {
+    await seed();
+
+    const result = await searchRecipes("user-1", { ...base, limit: 2 });
+
+    expect(result).toEqual({ ids: ["percent", "steps"], total: 4 });
+  });
+
+  it("finds nothing for an empty set of ids or an unknown tag", async () => {
+    await seed();
+
+    expect(await searchRecipes("user-1", { ...base, recipeIds: [] })).toEqual({
+      ids: [],
+      total: 0,
+    });
+    expect(await searchRecipes("user-1", { ...base, tags: ["no"] })).toEqual({
+      ids: [],
+      total: 0,
+    });
+    expect(
+      (await searchRecipes("user-1", { ...base, tags: ["weeknight"] })).ids,
+    ).toEqual(["plain"]);
+  });
+
+  it("leaves other people's private ratings out of the rating sort", async () => {
+    await seed();
+    await db.insert(recipeNotes).values([
+      {
+        id: "shared-rating",
+        recipeId: "plain",
+        userId: "user-1",
+        content: "Good",
+        rating: 4,
+        isPrivate: false,
+      },
+      {
+        id: "own-private-rating",
+        recipeId: "steps",
+        userId: "user-1",
+        content: "Fine",
+        rating: 3,
+        isPrivate: true,
+      },
+      {
+        id: "their-private-rating",
+        recipeId: "steps",
+        userId: "user-2",
+        content: "Secretly the best",
+        rating: 5,
+        isPrivate: true,
+      },
+      {
+        id: "their-only-private-rating",
+        recipeId: "spicy",
+        userId: "user-2",
+        content: "Also great",
+        rating: 5,
+        isPrivate: true,
+      },
+    ]);
+    const byRating = { ...base, sortBy: "averageRating" } as const;
+
+    const mine = await searchRecipes("user-1", byRating);
+    const theirs = await searchRecipes("user-2", byRating);
+
+    expect(mine.ids.slice(0, 2)).toEqual(["plain", "steps"]);
+    expect(theirs.ids.slice(0, 3)).toEqual(
+      expect.arrayContaining(["spicy", "steps", "plain"]),
+    );
+    expect(theirs.ids[2]).toBe("plain");
+  });
+
+  it("counts cook log ratings, leaving out private and shared-meal ones", async () => {
+    await seed();
+    const rated = (
+      id: string,
+      userId: string,
+      rating: number,
+      isPrivate: boolean,
+    ) => ({
+      id,
+      userId,
+      rating,
+      isPrivate,
+      kind: JournalEntryKind.COOKED as const,
+      happenedAt: new Date("2026-01-10T12:00:00.000Z"),
+    });
+    const link = (entryId: string, recipeId: string) => ({
+      id: `${entryId}-${recipeId}`,
+      entryId,
+      recipeId,
+      recipeTitle: recipeId,
+      sortOrder: 0,
+    });
+    await db.insert(recipeNotes).values({
+      id: "note",
+      recipeId: "plain",
+      userId: "user-1",
+      content: "Fine",
+      rating: 2,
+      isPrivate: false,
+    });
+    await db
+      .insert(journalEntries)
+      .values([
+        rated("shared", "user-2", 5, false),
+        rated("their-private", "user-2", 5, true),
+        rated("meal", "user-2", 1, false),
+      ]);
+    await db
+      .insert(journalEntryRecipes)
+      .values([
+        link("shared", "plain"),
+        link("their-private", "spicy"),
+        link("meal", "plain"),
+        link("meal", "steps"),
+      ]);
+
+    const averages = async (userId: string) => {
+      const rows = await db
+        .select({ id: recipes.id, average: averageRatingFor(userId) })
+        .from(recipes)
+        .innerJoin(users, eq(recipes.userId, users.id));
+      return new Map(rows.map((row) => [row.id, row.average]));
+    };
+    const mine = await averages("user-1");
+    expect(mine.get("plain")).toBe(3.5);
+    expect(mine.get("spicy")).toBeNull();
+    expect(mine.get("steps")).toBeNull();
+    expect((await averages("user-2")).get("spicy")).toBe(5);
+
+    const byRating = { ...base, sortBy: "averageRating" } as const;
+    expect((await searchRecipes("user-1", byRating)).ids[0]).toBe("plain");
+    expect((await searchRecipes("user-2", byRating)).ids.slice(0, 2)).toEqual([
+      "spicy",
+      "plain",
+    ]);
   });
 });

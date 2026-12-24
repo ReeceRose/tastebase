@@ -5,7 +5,7 @@ This guide covers development workflows, best practices, and advanced topics for
 ## Development Environment
 
 ### Prerequisites
-- **Node.js**: 18.17+ or 20.5+
+- **Node.js**: 22 or newer (24 recommended)
 - **pnpm**: Package manager (preferred over npm)
 - **Docker**: For local deployment testing
 - **VSCode**: Recommended editor with extensions
@@ -76,6 +76,9 @@ src/lib/
 src/db/
 ├── schema.base.ts      # Authentication tables (BetterAuth)
 ├── schema.recipes.ts   # Recipe-specific tables
+├── schema.journal.ts   # Cooking journal
+├── schema.menus.ts     # Menus
+├── schema.storage.ts   # Storage statistics
 ├── schema.ts          # Main schema export
 ├── index.ts           # Database connection
 ├── migrate.ts         # Migration runner
@@ -87,7 +90,6 @@ src/db/
 ### Starting a New Feature
 
 1. **Plan the Feature**
-   - Review existing phase documentation
    - Create feature specification document
    - Define database schema changes if needed
 
@@ -103,7 +105,7 @@ src/db/
    touch src/db/schema.<feature>.ts
    
    # Add to main schema
-   echo "export * from './schema.<feature>';" >> src/db/schema.ts
+   echo 'export * from "@/db/schema.<feature>";' >> src/db/schema.ts
    
    # Generate migration
    pnpm run db:generate
@@ -125,7 +127,7 @@ Links use the page's recipe data (JSON-LD) and fall back to the page text; paste
 **Always use path aliases:**
 ```typescript
 // ✅ Good
-import { auth } from "@/lib/auth/auth;
+import { auth } from "@/lib/auth/auth";
 import { Button } from "@/components/ui/button";
 
 // ❌ Bad  
@@ -147,38 +149,42 @@ export type Recipe = any;
 ```typescript
 "use server";
 
+import { and, eq } from "drizzle-orm";
+import { headers } from "next/headers";
 import { z } from "zod";
-import { redirect } from "next/navigation";
-import { requireAuth } from "@/lib/auth/authactions";
+import { db } from "@/db";
+import { recipes } from "@/db/schema";
+import { auth } from "@/lib/auth/auth";
+import { createOperationLogger, logError } from "@/lib/logging/logger";
 
-const CreateRecipeSchema = z.object({
-  title: z.string().min(1, "Title is required"),
-  description: z.string().optional(),
+const logger = createOperationLogger("recipe-actions");
+
+const renameSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().min(1, "Add a title"),
 });
 
-export async function createRecipe(formData: FormData) {
-  const user = await requireAuth();
-  
-  const result = CreateRecipeSchema.safeParse({
-    title: formData.get("title"),
-    description: formData.get("description"),
-  });
-  
-  if (!result.success) {
-    return { error: "Invalid input data" };
-  }
-  
+export async function renameRecipe(input: z.infer<typeof renameSchema>) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return { success: false, error: "Authentication required" };
+
+  const parsed = renameSchema.safeParse(input);
+  if (!parsed.success) return { success: false, error: "Invalid recipe" };
+
   try {
-    const recipe = await db.insert(recipes).values({
-      id: crypto.randomUUID(),
-      userId: user.id,
-      ...result.data,
-    });
-    
-    redirect(`/recipes/${recipe.id}`);
+    await db
+      .update(recipes)
+      .set({ title: parsed.data.title })
+      .where(
+        and(
+          eq(recipes.id, parsed.data.id),
+          eq(recipes.userId, session.user.id),
+        ),
+      );
+    return { success: true };
   } catch (error) {
-    console.error("Recipe creation error:", error);
-    return { error: "Failed to create recipe" };
+    logError(logger, "Failed to rename recipe", error);
+    return { success: false, error: "Failed to rename recipe" };
   }
 }
 ```
@@ -276,15 +282,14 @@ pnpm run db:migrate
 
 **Test migrations with data:**
 ```bash
-# Backup database
-cp tastebase.db tastebase.db.backup
+# Copy the database into backups/
+pnpm run db:backup
 
 # Apply migration
 pnpm run db:migrate
 
-# Test application functionality
-# If issues, restore backup
-# cp tastebase.db.backup tastebase.db
+# Test the app. To go back, stop the server, then:
+# cp backups/tastebase_<timestamp>.db tastebase.db
 ```
 
 ### Testing Strategy
@@ -333,32 +338,19 @@ describe('RecipeForm', () => {
 
 #### Running Quality Checks
 ```bash
-# Run all health checks
-pnpm run health-check
-
-# Quick critical checks
-pnpm run health-check:quick
-
-# Specific checks
-pnpm run lint                  # Code style
-pnpm run type-check           # TypeScript
-pnmp run test                 # Unit tests
-pnpm run unused-code          # Dead code detection
-pnpm run architecture         # Architecture validation
+pnpm run lint         # Biome, fixing what it can
+pnpm run lint:check   # Biome without changes, as CI runs it
+pnpm run type-check   # TypeScript
+pnpm run test         # Unit tests
 ```
 
-#### Pre-commit Hooks
-The project includes Husky pre-commit hooks that run:
-- Biome linting and formatting
-- TypeScript type checking
-- Staged file validation
+#### Git hooks
+Husky runs Biome on staged files before each commit, and the type check and tests before each push.
 
 #### Continuous Integration
 `.github/workflows/ci.yml` runs on every pull request and push to `main`:
 - Lint (`pnpm run lint:check`), type check and unit tests
 - A Docker image build, to prove the image still builds
-
-The health check scripts (`pnpm run health-check` and friends) are not part of CI; run them locally before larger changes.
 
 ### Performance Optimization
 
@@ -391,9 +383,6 @@ const RecipeCard = React.memo(({ recipe }: { recipe: Recipe }) => {
 const sortedRecipes = useMemo(() => {
   return recipes.sort((a, b) => b.createdAt - a.createdAt);
 }, [recipes]);
-
-// Implement virtual scrolling for large lists
-import { FixedSizeList } from 'react-window';
 ```
 
 ## Debugging and Development Tools
@@ -420,17 +409,17 @@ logger.info({ userId, recipeId }, "Creating recipe");
 logger.error({ error: error.message }, "Recipe creation failed");
 ```
 
-### Performance Monitoring
+### Development data
+
 ```bash
-# Bundle analysis
-pnpm run build && pnpm run analyze
-
-# Performance profiling
-pnpm run performance:verbose
-
-# Check for performance bottlenecks
-pnpm run performance:blocking
+pnpm run db:backup                # safe copy into backups/, keeping the newest 10
+pnpm run db:seed                  # add or refresh the example household
+pnpm run db:reset                 # back up, delete and rebuild the database, then seed it
+pnpm run dev:reset                # delete every recipe and tag, and the @example.com users
+pnpm run dev:generate-test-data   # add a large made-up dataset (--users 50 --recipesPerUser 100)
 ```
+
+`db:reset` and `dev:reset` remove real recipes too, so only use them on a database you can lose.
 
 ## Deployment
 
@@ -454,7 +443,7 @@ Production installs use the published image; see [DEPLOYMENT.md](./DEPLOYMENT.md
 2. Implement feature following architecture patterns
 3. Write comprehensive tests
 4. Update documentation
-5. Ensure all health checks pass
+5. Make sure lint, type check and tests pass
 6. Submit PR with clear description
 
 ### Code Review Checklist
@@ -465,7 +454,7 @@ Production installs use the published image; see [DEPLOYMENT.md](./DEPLOYMENT.md
 - [ ] Includes loading states (skeletons)
 - [ ] Has unit and integration tests
 - [ ] Documentation updated
-- [ ] Health checks pass
+- [ ] Lint, type check and tests pass
 
 ### Release Process
 Run `./scripts/release.sh` (patch), `./scripts/release.sh minor`, or `./scripts/release.sh v1.2.3` from an up-to-date `main`. It writes the `CHANGELOG.md` entry, bumps `package.json`, commits and tags, and creates the GitHub Release. CI then builds and pushes the image to `ghcr.io/reecerose/tastebase`. Full details: [RELEASES.md](./RELEASES.md).
@@ -491,17 +480,15 @@ rm -rf .next
 
 **Database schema sync issues:**
 ```bash
-# Reset database and rerun migrations  
-rm tastebase.db
-pnpm run db:migrate
+# Back up, delete and rebuild the dev database with sample data
+pnpm run db:reset
 ```
 
 ### Getting Help
 
 1. Check existing documentation in `/docs/`
-2. Run health checks: `pnpm run health-check:verbose`
-3. Review application logs in console
-4. Check GitHub Issues for similar problems
+2. Review application logs in console
+3. Check GitHub Issues for similar problems
 
 ---
 

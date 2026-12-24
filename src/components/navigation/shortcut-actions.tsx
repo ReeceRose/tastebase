@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useShortcutAction } from "@/hooks/use-shortcut-action";
 import { KeyboardShortcutAction } from "@/lib/types";
+import { cookModeHref, parseRecipeView } from "@/lib/utils/recipe-view";
 
 const COOK_MODE_PATH = /^\/recipes\/[^/]+\/cook$/;
 
@@ -43,7 +44,7 @@ export function RecipeShortcuts({ slug, canEdit }: RecipeShortcutsProps) {
     if (canEdit) router.push(`/recipes/${slug}/edit`);
   });
   useShortcutAction(KeyboardShortcutAction.COOK_RECIPE, () =>
-    router.push(`/recipes/${slug}/cook`),
+    router.push(cookModeHref(slug, parseRecipeView(window.location.search))),
   );
 
   return null;

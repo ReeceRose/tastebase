@@ -3,8 +3,10 @@
 import { Plus, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { RecipeImageSize } from "@/lib/types";
 import type { CompareRecipe } from "@/lib/types/recipe-compare-types";
 import { cn } from "@/lib/utils";
+import { recipeImageUrl } from "@/lib/utils/recipe-image-url";
 import { resolveSwatch, swatchClasses } from "@/lib/utils/swatches";
 
 interface CompareRecipeTileProps {
@@ -44,7 +46,7 @@ export function CompareRecipeTile({
         {hero && (
           <div className="relative size-11 shrink-0 overflow-hidden rounded-full ring-2 ring-white/40">
             <Image
-              src={`/api/recipes/images/${hero.filename}`}
+              src={recipeImageUrl(hero.filename, RecipeImageSize.THUMBNAIL)}
               alt=""
               fill
               sizes="44px"
@@ -60,7 +62,7 @@ export function CompareRecipeTile({
           >
             {recipe.title}
           </Link>
-          <p className="mt-1 truncate text-caption opacity-85">{source}</p>
+          <p className="mt-1 truncate text-caption">{source}</p>
         </div>
         <button
           type="button"
@@ -71,9 +73,7 @@ export function CompareRecipeTile({
           <X className="size-4" strokeWidth={2.5} />
         </button>
       </div>
-      {scaleNote && (
-        <p className="mt-auto pt-3 text-caption opacity-85">{scaleNote}</p>
-      )}
+      {scaleNote && <p className="mt-auto pt-3 text-caption">{scaleNote}</p>}
     </div>
   );
 }

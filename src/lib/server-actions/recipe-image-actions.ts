@@ -7,18 +7,24 @@ import { db } from "@/db";
 import { recipeImages, recipes } from "@/db/schema.recipes";
 import { auth } from "@/lib/auth/auth";
 import { type FileValidationError, saveRecipeImage } from "@/lib/file-storage";
+import {
+  deleteUnreferencedImages,
+  imagesInUse,
+  storedImageExists,
+} from "@/lib/file-storage/media-files";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
 import { PhotoRole } from "@/lib/types";
 import {
+  type AttachRecipeImageInput,
   type AttachRecipeImagesInput,
+  attachRecipeImageSchema,
   attachRecipeImagesSchema,
-  type UpdateRecipeImageInput,
-  type UploadRecipeImageInput,
-  updateRecipeImageSchema,
-  uploadRecipeImageSchema,
 } from "@/lib/validations/recipe-schemas";
 
 const logger = createOperationLogger("recipe-image-actions");
+
+const PHOTO_USED = "One of those photos is already used";
+const PHOTO_GONE = "Those photos are no longer stored. Add them again.";
 
 export async function uploadRecipeImage(formData: FormData) {
   try {
@@ -97,8 +103,11 @@ export async function attachImagesToRecipe(rawData: AttachRecipeImagesInput) {
       return { success: false, error: "Authentication required" };
     }
 
-    const { recipeId, altText, images } =
-      attachRecipeImagesSchema.parse(rawData);
+    const {
+      recipeId,
+      altText,
+      images: requested,
+    } = attachRecipeImagesSchema.parse(rawData);
 
     const [recipe] = await db
       .select({ id: recipes.id })
@@ -110,10 +119,28 @@ export async function attachImagesToRecipe(rawData: AttachRecipeImagesInput) {
       return { success: false, error: "Recipe not found" };
     }
 
-    const [{ value: existingCount }] = await db
-      .select({ value: count() })
+    // A retry after a dropped connection may ask for photos already attached
+    const existing = await db
+      .select({ filename: recipeImages.filename })
       .from(recipeImages)
       .where(eq(recipeImages.recipeId, recipeId));
+    const attached = new Set(existing.map((image) => image.filename));
+    const wanted = requested.filter((image) => !attached.has(image.filename));
+    if (wanted.length === 0) return { success: true };
+
+    const filenames = wanted.map((image) => image.filename);
+    if (
+      new Set(filenames).size !== filenames.length ||
+      (await imagesInUse(filenames)).size > 0
+    ) {
+      return { success: false, error: PHOTO_USED };
+    }
+    const present = await Promise.all(filenames.map(storedImageExists));
+    const images = wanted.filter((_, index) => present[index]);
+    if (images.length === 0) {
+      return { success: false, error: PHOTO_GONE };
+    }
+    const existingCount = existing.length;
 
     const uploadedAt = new Date();
     db.transaction((tx) => {
@@ -148,6 +175,9 @@ export async function attachImagesToRecipe(rawData: AttachRecipeImagesInput) {
       { recipeId, userId: session.user.id, count: images.length },
       "Recipe images attached successfully",
     );
+    if (images.length < wanted.length) {
+      return { success: false, error: "Some photos are no longer stored" };
+    }
     return { success: true };
   } catch (error) {
     logError(logger, "Failed to attach images to recipe", error);
@@ -155,16 +185,7 @@ export async function attachImagesToRecipe(rawData: AttachRecipeImagesInput) {
   }
 }
 
-export async function attachImageToRecipe(
-  rawData: UploadRecipeImageInput & {
-    filename: string;
-    originalName: string;
-    mimeType: string;
-    fileSize: number;
-    width?: number;
-    height?: number;
-  },
-) {
+export async function attachImageToRecipe(rawData: AttachRecipeImageInput) {
   try {
     const session = await auth.api.getSession({
       headers: await headers(),
@@ -173,7 +194,7 @@ export async function attachImageToRecipe(
       return { success: false, error: "Authentication required" };
     }
 
-    const validatedData = uploadRecipeImageSchema.parse(rawData);
+    const validatedData = attachRecipeImageSchema.parse(rawData);
 
     // Verify recipe exists and belongs to user
     const recipeExists = await db
@@ -191,44 +212,49 @@ export async function attachImageToRecipe(
       return { success: false, error: "Recipe not found" };
     }
 
-    // Get current image count for sort order
-    const imageCount = await db
-      .select({ count: eq(recipeImages.recipeId, validatedData.recipeId) })
+    if ((await imagesInUse([validatedData.filename])).size > 0) {
+      return { success: false, error: PHOTO_USED };
+    }
+    if (!(await storedImageExists(validatedData.filename))) {
+      return { success: false, error: PHOTO_GONE };
+    }
+
+    const [{ value: sortOrder }] = await db
+      .select({ value: count() })
       .from(recipeImages)
       .where(eq(recipeImages.recipeId, validatedData.recipeId));
 
-    const sortOrder = imageCount.length;
-
-    // If this should be the hero image, unset any existing hero images
-    if (validatedData.isHero) {
-      await db
-        .update(recipeImages)
-        .set({ isHero: false })
-        .where(eq(recipeImages.recipeId, validatedData.recipeId));
-    }
-
-    const [image] = await db
-      .insert(recipeImages)
-      .values({
-        id: nanoid(),
-        recipeId: validatedData.recipeId,
-        filename: rawData.filename,
-        originalName: rawData.originalName,
-        mimeType: rawData.mimeType,
-        fileSize: rawData.fileSize,
-        width: rawData.width,
-        height: rawData.height,
-        altText: validatedData.altText,
-        isHero: validatedData.isHero,
-        sortOrder,
-        photoRole: validatedData.photoRole ?? null,
-        stepNumbers:
-          validatedData.photoRole === PhotoRole.STEP
-            ? (validatedData.stepNumbers ?? [])
-            : [],
-        uploadedAt: new Date(),
-      })
-      .returning();
+    const image = db.transaction((tx) => {
+      if (validatedData.isHero) {
+        tx.update(recipeImages)
+          .set({ isHero: false })
+          .where(eq(recipeImages.recipeId, validatedData.recipeId))
+          .run();
+      }
+      return tx
+        .insert(recipeImages)
+        .values({
+          id: nanoid(),
+          recipeId: validatedData.recipeId,
+          filename: validatedData.filename,
+          originalName: validatedData.originalName,
+          mimeType: validatedData.mimeType,
+          fileSize: validatedData.fileSize,
+          width: validatedData.width,
+          height: validatedData.height,
+          altText: validatedData.altText,
+          isHero: validatedData.isHero,
+          sortOrder,
+          photoRole: validatedData.photoRole ?? null,
+          stepNumbers:
+            validatedData.photoRole === PhotoRole.STEP
+              ? (validatedData.stepNumbers ?? [])
+              : [],
+          uploadedAt: new Date(),
+        })
+        .returning()
+        .get();
+    });
 
     logger.info(
       {
@@ -243,74 +269,6 @@ export async function attachImageToRecipe(
   } catch (error) {
     logError(logger, "Failed to attach image to recipe", error);
     return { success: false, error: "Failed to attach image to recipe" };
-  }
-}
-
-export async function updateRecipeImage(rawData: UpdateRecipeImageInput) {
-  try {
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-    if (!session?.user?.id) {
-      return { success: false, error: "Authentication required" };
-    }
-
-    const validatedData = updateRecipeImageSchema.parse(rawData);
-    const { id: imageId, ...updateData } = validatedData;
-
-    if (!imageId) {
-      return { success: false, error: "Image ID is required" };
-    }
-
-    // Verify image exists and user owns the recipe
-    const existingImage = await db
-      .select({
-        image: recipeImages,
-        recipe: recipes,
-      })
-      .from(recipeImages)
-      .innerJoin(recipes, eq(recipeImages.recipeId, recipes.id))
-      .where(
-        and(eq(recipeImages.id, imageId), eq(recipes.userId, session.user.id)),
-      )
-      .limit(1);
-
-    if (!existingImage.length) {
-      return { success: false, error: "Image not found" };
-    }
-
-    // If setting as hero image, unset other hero images for this recipe
-    if (updateData.isHero) {
-      await db
-        .update(recipeImages)
-        .set({ isHero: false })
-        .where(
-          and(
-            eq(recipeImages.recipeId, existingImage[0].image.recipeId),
-            eq(recipeImages.isHero, true),
-          ),
-        );
-    }
-
-    const [updatedImage] = await db
-      .update(recipeImages)
-      .set(updateData)
-      .where(eq(recipeImages.id, imageId))
-      .returning();
-
-    logger.info(
-      {
-        imageId,
-        recipeId: existingImage[0].image.recipeId,
-        userId: session.user.id,
-      },
-      "Recipe image updated successfully",
-    );
-
-    return { success: true, data: updatedImage };
-  } catch (error) {
-    logError(logger, "Failed to update recipe image", error);
-    return { success: false, error: "Failed to update recipe image" };
   }
 }
 
@@ -366,17 +324,7 @@ export async function deleteRecipeImage(imageId: string) {
     }
 
     // Clean up image files AFTER database deletion succeeds
-    try {
-      const { deleteRecipeImage: deleteImageFile } = await import(
-        "@/lib/file-storage"
-      );
-      await deleteImageFile(filename);
-    } catch (error) {
-      logger.warn(
-        { imageId, filename, error },
-        "Failed to delete image file from filesystem after database deletion",
-      );
-    }
+    await deleteUnreferencedImages([filename]);
 
     logger.info(
       {

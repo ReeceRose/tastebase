@@ -7,6 +7,7 @@ import {
   NotebookPen,
   Settings,
   Sun,
+  UtensilsCrossed,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -81,6 +82,12 @@ export function UserMenu({ user }: UserMenuProps) {
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem className="lg:hidden" asChild>
+          <Link href="/menus">
+            <UtensilsCrossed />
+            Menus
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/settings">
             <Settings />

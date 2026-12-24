@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import {
+  DinnerPicksSkeleton,
   HomeActivitySkeleton,
-  HomeFeatureSkeleton,
   HomeForgottenSkeleton,
   HomeRecentSkeleton,
   RecipeTileGridSkeleton,
@@ -85,11 +85,11 @@ export function HomePageSkeleton() {
   return (
     <div className="space-y-8" aria-busy="true">
       <Skeleton className="h-8 w-72 max-w-full lg:h-12" />
-      <HomeFeatureSkeleton />
+      <DinnerPicksSkeleton />
+      <HomeActivitySkeleton />
       <RecipeTileGridSkeleton />
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <HomeRecentSkeleton />
-        <HomeActivitySkeleton />
         <HomeForgottenSkeleton />
       </div>
     </div>
@@ -125,12 +125,9 @@ export function JournalPageSkeleton() {
       hasBackLink={false}
     >
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <aside className="space-y-4 xl:order-2">
-          <JournalCardSkeleton />
-        </aside>
         <div className="min-w-0 space-y-6">
           <div className="flex flex-wrap gap-2">
-            {[0, 1, 2].map((index) => (
+            {[0, 1, 2, 3].map((index) => (
               <Skeleton
                 key={`journal-filter-skeleton-${index}`}
                 className="h-9 w-24 rounded-full"
@@ -139,6 +136,9 @@ export function JournalPageSkeleton() {
           </div>
           <JournalTimelineSkeleton />
         </div>
+        <aside className="space-y-4">
+          <JournalCardSkeleton />
+        </aside>
       </div>
     </TitledPageSkeleton>
   );

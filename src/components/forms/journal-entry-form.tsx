@@ -51,6 +51,7 @@ export function JournalEntryForm({
   const titleId = useId();
   const contentId = useId();
   const privateId = useId();
+  const privateHintId = useId();
   const today = localDay();
   const [kind, setKind] = useState(entry?.kind ?? defaultKind);
   const [recipes, setRecipes] = useState<JournalEntryRecipe[]>(
@@ -80,6 +81,8 @@ export function JournalEntryForm({
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startSaving] = useTransition();
   const cooked = kind === JournalEntryKind.COOKED;
+  // Opened from a recipe to log a cook, where notes have their own form
+  const loggingRecipe = entry === null && presetRecipe !== null && cooked;
 
   const save = () => {
     if (cooked && recipes.length === 0) {
@@ -131,13 +134,15 @@ export function JournalEntryForm({
         save();
       }}
     >
-      <SegmentedControl
-        label="Kind of entry"
-        options={KIND_OPTIONS}
-        value={kind}
-        onValueChange={(value) => setKind(toJournalEntryKind(value))}
-        className="w-full [&>*]:flex-1"
-      />
+      {!loggingRecipe && (
+        <SegmentedControl
+          label="Kind of entry"
+          options={KIND_OPTIONS}
+          value={kind}
+          onValueChange={(value) => setKind(toJournalEntryKind(value))}
+          className="w-full [&>*]:flex-1"
+        />
+      )}
 
       <JournalRecipeField
         recipes={recipes}
@@ -209,13 +214,25 @@ export function JournalEntryForm({
         />
       </div>
 
-      <label
-        htmlFor={privateId}
-        className="flex items-center justify-between gap-3 text-sm font-semibold"
-      >
-        Only visible to me
-        <Switch id={privateId} checked={onlyMe} onCheckedChange={setOnlyMe} />
-      </label>
+      <div className="space-y-1">
+        <label
+          htmlFor={privateId}
+          className="flex items-center justify-between gap-3 text-sm font-semibold"
+        >
+          Only visible to me
+          <Switch
+            id={privateId}
+            checked={onlyMe}
+            onCheckedChange={setOnlyMe}
+            aria-describedby={privateHintId}
+          />
+        </label>
+        <p id={privateHintId} className="text-meta text-muted-foreground">
+          {onlyMe
+            ? "Nobody else sees this entry."
+            : "Shared with the house. It can appear on everyone's Home and in their Journal."}
+        </p>
+      </div>
 
       {error && (
         <p role="alert" className="text-meta text-destructive">

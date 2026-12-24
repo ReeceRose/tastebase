@@ -6,13 +6,14 @@ import { journalEntries } from "@/db/schema.journal";
 import { recipeCooks } from "@/db/schema.recipes";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
 import {
+  countJournalTotals,
   journalYears,
   loadJournalEntries,
   loadUserCooks,
 } from "@/lib/search/journal-entries";
 import { findRecipeSummariesByIds } from "@/lib/search/recipe-summaries";
 import { getAuthenticatedUser } from "@/lib/server-actions/base";
-import { JournalEntryKind, type RecipeSummary } from "@/lib/types";
+import type { RecipeSummary } from "@/lib/types";
 import type {
   CalendarDay,
   CookMoment,
@@ -22,7 +23,7 @@ import type { JournalEntry } from "@/lib/types/journal-types";
 import { isNextRedirectError } from "@/lib/utils";
 import {
   dayToTimestamp,
-  JOURNAL_PAGE_SIZE,
+  JOURNAL_MONTH_LIMIT,
   timestampToDay,
 } from "@/lib/utils/journal";
 import {
@@ -97,7 +98,13 @@ export async function getMonthReview(
     const days = monthDays(year, month);
     const [from, to] = monthCookRange(year, month);
 
-    const [cooks, firstCooks, entries, years] = await Promise.all([
+    const ownEntries = and(
+      eq(journalEntries.userId, user.id),
+      gte(journalEntries.happenedAt, dayToTimestamp(days[0])),
+      lte(journalEntries.happenedAt, dayToTimestamp(days.at(-1) ?? days[0])),
+    ) as SQL;
+
+    const [cooks, firstCooks, entries, entryTotals, years] = await Promise.all([
       loadUserCooks(user.id, from, to),
       db
         .select({
@@ -107,18 +114,8 @@ export async function getMonthReview(
         .from(recipeCooks)
         .where(eq(recipeCooks.userId, user.id))
         .groupBy(recipeCooks.recipeId),
-      loadJournalEntries(
-        user.id,
-        and(
-          eq(journalEntries.userId, user.id),
-          gte(journalEntries.happenedAt, dayToTimestamp(days[0])),
-          lte(
-            journalEntries.happenedAt,
-            dayToTimestamp(days.at(-1) ?? days[0]),
-          ),
-        ) as SQL,
-        JOURNAL_PAGE_SIZE,
-      ),
+      loadJournalEntries(user.id, ownEntries, JOURNAL_MONTH_LIMIT),
+      countJournalTotals(ownEntries),
       journalYears(user.id, year),
     ]);
 
@@ -149,9 +146,7 @@ export async function getMonthReview(
         cookingDays: new Set(
           inMonth.map((cook) => dayKeyIn(cook.cookedAt, zone)),
         ).size,
-        photos: entries.reduce((sum, entry) => sum + entry.photos.length, 0),
-        notes: entries.filter((entry) => entry.kind === JournalEntryKind.NOTE)
-          .length,
+        ...entryTotals,
       },
       previousCooks: cooks.filter((cook) =>
         dayKeyIn(cook.cookedAt, zone).startsWith(previousPrefix),

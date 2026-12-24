@@ -33,12 +33,12 @@ export function DeleteRecipeDialog({
 
   const confirm = () => {
     startDeleting(async () => {
-      const result = await deleteRecipe(recipeId);
-      if (result.success) {
+      const result = await deleteRecipe(recipeId).catch(() => null);
+      if (result?.success) {
         toast.success("Recipe deleted");
         router.push("/recipes");
       } else {
-        toast.error(result.error || "That recipe didn't delete. Try again.");
+        toast.error(result?.error || "That recipe didn't delete. Try again.");
         onOpenChange(false);
       }
     });

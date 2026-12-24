@@ -62,7 +62,7 @@ export function EditorSectionCard({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="scroll-mt-28 rounded-tile bg-card p-5 sm:p-6"
+      className="scroll-mt-[calc(var(--sticky-bar-height,6rem)+1rem)] rounded-tile bg-card p-5 outline-none sm:p-6"
     >
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>

@@ -1,14 +1,21 @@
 import { ListTile } from "@/components/cards/list-tile";
+import { LoadError } from "@/components/ui/load-error";
 import {
   getFavouritesTile,
   getRecipeLists,
 } from "@/lib/server-actions/recipe-list-actions";
 
 export async function RecipeListsGrid() {
-  const [favourites, lists] = await Promise.all([
+  const [favourites, { lists, error }] = await Promise.all([
     getFavouritesTile(),
     getRecipeLists(),
   ]);
+
+  if (error || !favourites) {
+    return (
+      <LoadError message={error ?? "Your lists didn't load. Try again."} />
+    );
+  }
 
   return (
     <div className="space-y-4">

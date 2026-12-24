@@ -45,7 +45,12 @@ const SORTS: Record<LibrarySort, { sortBy: SearchSort; order: SortOrder }> = {
   [LibrarySort.UPDATED]: { sortBy: "updatedAt", order: SortOrder.DESC },
 };
 
-const EMPTY_RESULT: LibraryResult = { recipes: [], total: 0, hasMore: false };
+const FAILED_RESULT: LibraryResult = {
+  recipes: [],
+  total: 0,
+  hasMore: false,
+  error: "Your recipes didn't load. Try again.",
+};
 
 async function favouriteIds(userId: string): Promise<string[]> {
   const rows = await db
@@ -127,27 +132,24 @@ export async function getLibraryPage(
       recipeIds: await scopedRecipeIds(filters, user.id),
       sortBy: sort.sortBy,
       sortOrder: sort.order,
-      recordHistory: false,
       limit,
       offset: 0,
     });
 
-    const recipesOnPage = await findRecipeSummariesByIds(
-      user.id,
-      result.recipes.map((recipe) => recipe.id),
-    );
+    const recipesOnPage = await findRecipeSummariesByIds(user.id, result.ids);
 
     return {
       recipes: recipesOnPage,
       total: result.total,
       hasMore: result.total > recipesOnPage.length,
+      error: null,
     };
   } catch (error) {
     if (isNextRedirectError(error)) throw error;
     logError(logger, "Failed to load recipe library", error, {
       scope: filters.scope,
     });
-    return EMPTY_RESULT;
+    return FAILED_RESULT;
   }
 }
 

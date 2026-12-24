@@ -2,10 +2,12 @@ import { Heart } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { CircleMotif, TILE_MOTIF_MOTION } from "@/components/ui/circle-motif";
-import { memberInitial } from "@/components/ui/member-avatar";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import type { RecipeSummary } from "@/lib/types";
+import { RecipeImageSize } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { isDarkSwatch, swatchClasses } from "@/lib/utils/swatches";
+import { recipeImageUrl } from "@/lib/utils/recipe-image-url";
+import { isDarkSwatch, memberRing, swatchClasses } from "@/lib/utils/swatches";
 import { formatTotalTime } from "@/lib/utils/time-formatting";
 
 interface RecipeTileProps {
@@ -40,7 +42,10 @@ export function RecipeTile({
       {recipe.heroImage ? (
         <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-black/10">
           <Image
-            src={`/api/recipes/images/${recipe.heroImage.filename}`}
+            src={recipeImageUrl(
+              recipe.heroImage.filename,
+              RecipeImageSize.MEDIUM,
+            )}
             alt=""
             fill
             priority={priority}
@@ -104,11 +109,16 @@ export function RecipeTile({
               </span>
             )}
           </span>
-          <span
-            title={authorLabel}
-            className="grid size-[30px] shrink-0 place-items-center rounded-full bg-white/85 text-[13px] font-extrabold text-ink-fixed"
-          >
-            <span aria-hidden>{memberInitial(recipe.author.name)}</span>
+          <span className="flex shrink-0">
+            <MemberAvatar
+              userId={recipe.author.id}
+              name={recipe.author.name}
+              className={cn(
+                "ring-2",
+                memberRing(recipe.swatch, recipe.heroImage !== null),
+              )}
+              decorative
+            />
             <span className="sr-only">Added by {authorLabel}</span>
           </span>
         </div>

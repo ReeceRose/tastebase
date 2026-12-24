@@ -15,7 +15,7 @@ import type {
   MenuDetail,
   MenuDetailsInput,
   MenuPrintSettingsInput,
-  MenuSummary,
+  MenusResult,
 } from "@/lib/types/menu-types";
 import { isNextRedirectError } from "@/lib/utils";
 import {
@@ -44,7 +44,7 @@ async function uniqueMenuSlug(title: string): Promise<string> {
   return addRecipeSlugSuffix(base, counter);
 }
 
-export async function getMenus(): Promise<MenuSummary[]> {
+export async function getMenus(): Promise<MenusResult> {
   try {
     const user = await getAuthenticatedUser();
     const rows = await db
@@ -63,7 +63,7 @@ export async function getMenus(): Promise<MenuSummary[]> {
       .innerJoin(users, eq(menus.userId, users.id))
       .where(or(eq(menus.userId, user.id), eq(menus.isPublic, true)))
       .orderBy(desc(menus.eventDate));
-    if (rows.length === 0) return [];
+    if (rows.length === 0) return { menus: [], error: null };
 
     const items = await db
       .select({ menuId: menuItems.menuId, title: menuItems.title })
@@ -79,7 +79,7 @@ export async function getMenus(): Promise<MenuSummary[]> {
       titles.set(item.menuId, [...(titles.get(item.menuId) ?? []), item.title]);
     }
 
-    return rows.map((row) => {
+    const summaries = rows.map((row) => {
       const dishTitles = titles.get(row.id) ?? [];
       return {
         id: row.id,
@@ -95,10 +95,11 @@ export async function getMenus(): Promise<MenuSummary[]> {
         ownerName: row.ownerName,
       };
     });
+    return { menus: summaries, error: null };
   } catch (error) {
     if (isNextRedirectError(error)) throw error;
     logError(logger, "Failed to load menus", error);
-    return [];
+    return { menus: [], error: "Your menus didn't load. Try again." };
   }
 }
 

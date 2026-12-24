@@ -8,8 +8,10 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { RecipeImageSize } from "@/lib/types";
 import type { LightboxPhoto } from "@/lib/types/recipe-types";
 import { photoRoleLabel } from "@/lib/utils/photo-tags";
+import { recipeImageUrl } from "@/lib/utils/recipe-image-url";
 
 interface PhotoLightboxProps {
   images: LightboxPhoto[];
@@ -56,7 +58,7 @@ export function PhotoLightbox({
         {current && (
           <div className="relative aspect-[4/3] max-h-[calc(100dvh-9rem)] w-full overflow-hidden rounded-control bg-muted">
             <Image
-              src={`/api/recipes/images/${current.filename}`}
+              src={recipeImageUrl(current.filename, RecipeImageSize.ORIGINAL)}
               alt={current.altText || title}
               fill
               sizes="(max-width: 1200px) 100vw, 1152px"

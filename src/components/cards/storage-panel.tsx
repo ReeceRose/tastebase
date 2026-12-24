@@ -38,10 +38,10 @@ export function StoragePanel({ initialStats }: StoragePanelProps) {
   };
 
   const rows = [
-    { label: "Recipes", value: String(stats.totalRecipes) },
-    { label: "Photos", value: String(stats.totalImages) },
+    { label: "Your recipes", value: String(stats.totalRecipes) },
+    { label: "Your photos", value: String(stats.totalImages) },
     { label: "Recipes and notes", value: formatSize(stats.databaseSizeMB) },
-    { label: "Photos on disk", value: formatSize(stats.imagesSizeMB) },
+    { label: "Photos and videos", value: formatSize(stats.imagesSizeMB) },
   ];
 
   return (
@@ -68,7 +68,7 @@ export function StoragePanel({ initialStats }: StoragePanelProps) {
         <div
           className="flex h-3 overflow-hidden rounded-full bg-muted"
           role="img"
-          aria-label={`${databaseShare}% recipes and notes, ${100 - databaseShare}% photos`}
+          aria-label={`${databaseShare}% recipes and notes, ${100 - databaseShare}% photos and videos`}
         >
           <span
             className="bg-swatch-leek"
@@ -92,7 +92,7 @@ export function StoragePanel({ initialStats }: StoragePanelProps) {
               aria-hidden
               className="size-2.5 rounded-full bg-swatch-turmeric"
             />
-            Photos
+            Photos and videos
           </span>
         </div>
       </div>
@@ -110,7 +110,7 @@ export function StoragePanel({ initialStats }: StoragePanelProps) {
       </dl>
 
       <p className="text-caption font-normal text-muted-foreground">
-        Everything is stored on this server. Last checked{" "}
+        Sizes cover everyone on this server. Last checked{" "}
         {formatRelativeDay(new Date(stats.lastCalculated)).toLowerCase()}.
       </p>
     </div>

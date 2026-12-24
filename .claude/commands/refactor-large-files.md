@@ -41,9 +41,9 @@ Refactor large file `src/components organized by purpose/organization-table.tsx`
 
 #### Directory-Wide Large File Refactoring  
 ```
-Refactor large files in `src/features/admin/` using 3-phase architecture-first workflow:
+Refactor large files in `src/components/forms/` using 3-phase architecture-first workflow:
 
-1) First identify large files using `pnpm run large-files --path=src/features/admin/`
+1) First identify large files using `git ls-files 'src/components/forms/*' | xargs wc -l | sort -rn`
 2) For each large file, execute 3-phase workflow
 3) Prioritize by complexity and dependency impact
 4) Generate consolidated report for all refactoring
@@ -177,7 +177,6 @@ After specialist agents complete documentation, main agent executes ALL implemen
    - `{filename}-architecture-{TIMESTAMP}.md` (Phase 2 architecture)
 
 2. **Pre-Implementation Safety Checks**:
-   - Run `pnpm run health-check` to establish baseline
    - Validate TypeScript compilation: `pnpm run type-check`
    - Run linting checks: `pnpm run lint`  
    - Create backup branch: `git checkout -b refactor-large-files/{filename}-{timestamp}`
@@ -200,13 +199,9 @@ After specialist agents complete documentation, main agent executes ALL implemen
    - Ensure no functionality regressions
 
 5. **Quality Assurance Validation**:
-   - Run complete health check suite: `pnpm run health-check`
+   - Run the full test suite: `pnpm run test`
    - Validate TypeScript with strict checks: `pnpm run type-check`
    - Check linting compliance: `pnpm run lint`
-   - Validate code quality: `pnpm run code-quality`  
-   - Check architecture compliance: `pnpm run architecture`
-   - Ensure test coverage: `pnpm run test-coverage`
-   - Performance validation: `pnpm run performance`
 
 6. **Completion Verification**:
    - All Phase 2 specifications implemented completely
@@ -272,14 +267,11 @@ Required Report Sections:
 
 ### Automatic Detection Commands
 ```bash
-# Find all large files in project
-pnpm run large-files
+# Largest source files in the project
+git ls-files 'src/*.ts' 'src/*.tsx' | xargs wc -l | sort -rn | head -30
 
-# Find large files in specific directory  
-pnpm run large-files --path=src/features/admin/
-
-# Get detailed analysis of large files
-pnpm run large-files:verbose
+# Largest files in one directory
+git ls-files 'src/components/forms/*' | xargs wc -l | sort -rn
 ```
 
 ### Size Guidelines & Refactoring Triggers
@@ -304,10 +296,7 @@ Beyond line count, consider refactoring when files have:
 # Establish baseline metrics
 pnpm run type-check > type-check-baseline.txt
 pnpm run lint > lint-baseline.txt
-pnpm run health-check:verbose > baseline-report.txt
-pnpm run code-quality > code-quality-baseline.txt
-pnpm run architecture > architecture-baseline.txt
-pnpm run performance > performance-baseline.txt
+pnpm run test > test-baseline.txt
 ```
 
 ### Post-Refactoring Validation
@@ -315,10 +304,7 @@ pnpm run performance > performance-baseline.txt
 # Validate improvements  
 pnpm run type-check              # Must pass - no TypeScript errors
 pnpm run lint                    # Must pass - no linting errors
-pnpm run health-check:ci         # Must pass for deployment
-pnpm run code-quality:ci         # Validate code improvements
-pnpm run architecture:ci         # Ensure architecture compliance
-pnpm run performance:ci          # Validate performance maintained
+pnpm run test                    # Must pass
 ```
 
 ### Integration Points
@@ -433,8 +419,7 @@ interface ComponentProps {
 ### Pre-Refactoring Safety
 1. **Branch Creation**: `git checkout -b refactor-large-files/{filename}-{timestamp}`
 2. **Baseline Tests**: Ensure all tests pass before refactoring
-3. **Health Check**: Run `pnpm run health-check` for baseline metrics
-4. **Backup Documentation**: Document current functionality and behavior
+3. **Backup Documentation**: Document current functionality and behavior
 
 ### Incremental Safety Checks
 - **After Each Extraction**: Run tests, TypeScript compilation, and linting

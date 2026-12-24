@@ -26,7 +26,11 @@ export function PhotoStrip({
 
   return (
     <>
-      <ul className="flex gap-2.5 overflow-x-auto pb-1" aria-label={label}>
+      <ul
+        className="flex gap-2.5 overflow-x-auto pb-1"
+        aria-label={label}
+        data-own-swipe
+      >
         {images.map((image, index) => (
           <li key={image.id} className="shrink-0">
             <button

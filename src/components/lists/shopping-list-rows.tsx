@@ -4,11 +4,9 @@ import { Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ButtonVariant } from "@/lib/types";
-import type {
-  ShoppingPart,
-  ShoppingRow,
-} from "@/lib/types/shopping-list-types";
+import type { ShoppingRow } from "@/lib/types/shopping-list-types";
 import { cn } from "@/lib/utils";
+import { shoppingPartLines } from "@/lib/utils/shopping-list";
 
 interface ShoppingListRowsProps {
   rows: ShoppingRow[];
@@ -16,17 +14,6 @@ interface ShoppingListRowsProps {
   editable: boolean;
   onToggle: (key: string) => void;
   onSeparate: (key: string) => void;
-}
-
-function partText(part: ShoppingPart): string {
-  const line = [part.quantity, part.name].filter(Boolean).join(" ");
-  const text = part.dishTitle ? `${part.dishTitle}: ${line}` : line;
-  return `${text}${part.isOptional ? " (optional)" : ""}`;
-}
-
-// One line straight from the recipe would only repeat the row
-function showParts(row: ShoppingRow): boolean {
-  return row.parts.length > 1 || Boolean(row.parts[0]?.dishTitle);
 }
 
 export function ShoppingListRows({
@@ -40,6 +27,7 @@ export function ShoppingListRows({
     <ul className="divide-y-2 divide-border">
       {rows.map((row) => {
         const isSelected = selected.includes(row.key);
+        const lines = shoppingPartLines(row);
         return (
           <li
             key={row.key}
@@ -64,11 +52,11 @@ export function ShoppingListRows({
                   </span>
                 )}
               </div>
-              {showParts(row) && (
+              {lines.length > 0 && (
                 <ul className="mt-1 space-y-0.5 text-meta text-muted-foreground">
-                  {row.parts.map((part) => (
-                    <li key={part.id} className="wrap-break-word">
-                      {partText(part)}
+                  {lines.map((line, index) => (
+                    <li key={row.parts[index].id} className="wrap-break-word">
+                      {line}
                     </li>
                   ))}
                 </ul>

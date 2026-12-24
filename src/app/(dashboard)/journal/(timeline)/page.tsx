@@ -16,7 +16,7 @@ import {
 } from "@/components/skeletons/journal-skeletons";
 import { auth } from "@/lib/auth/auth";
 import { ButtonVariant, ComponentSize } from "@/lib/types";
-import { parseJournalFilter } from "@/lib/utils/journal";
+import { parseJournalFilter, parseJournalPage } from "@/lib/utils/journal";
 
 export const metadata: Metadata = {
   title: "Journal | Tastebase",
@@ -24,7 +24,10 @@ export const metadata: Metadata = {
 };
 
 interface JournalPageProps {
-  searchParams: Promise<{ show?: string | string[] }>;
+  searchParams: Promise<{
+    show?: string | string[];
+    page?: string | string[];
+  }>;
 }
 
 export default async function JournalPage({ searchParams }: JournalPageProps) {
@@ -36,8 +39,9 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
     redirect("/auth/sign-in");
   }
 
-  const { show } = await searchParams;
+  const { show, page: rawPage } = await searchParams;
   const filter = parseJournalFilter(typeof show === "string" ? show : null);
+  const page = parseJournalPage(typeof rawPage === "string" ? rawPage : null);
 
   return (
     <div className="space-y-6">
@@ -59,7 +63,17 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
         />
       </div>
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <aside className="space-y-4 xl:sticky xl:top-6 xl:order-2">
+        <div className="min-w-0 space-y-6">
+          <JournalFilterLinks current={filter} />
+          <Suspense key={filter} fallback={<JournalTimelineSkeleton />}>
+            <JournalTimeline
+              filter={filter}
+              page={page}
+              currentUserId={session.user.id}
+            />
+          </Suspense>
+        </div>
+        <aside className="space-y-4 xl:sticky xl:top-6">
           <Suspense fallback={null}>
             <OnThisDaySection />
           </Suspense>
@@ -70,12 +84,6 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
             <OldFavouritesSection currentUserId={session.user.id} />
           </Suspense>
         </aside>
-        <div className="min-w-0 space-y-6">
-          <JournalFilterLinks current={filter} />
-          <Suspense key={filter} fallback={<JournalTimelineSkeleton />}>
-            <JournalTimeline filter={filter} currentUserId={session.user.id} />
-          </Suspense>
-        </div>
       </div>
     </div>
   );

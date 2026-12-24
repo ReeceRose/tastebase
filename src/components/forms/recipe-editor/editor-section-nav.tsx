@@ -8,7 +8,7 @@ interface EditorSectionNavProps {
   sectionsWithErrors: Set<EditorSection>;
 }
 
-const SECTIONS = [
+export const EDITOR_SECTIONS = [
   { id: EditorSection.BASICS, label: "Basics" },
   { id: EditorSection.INGREDIENTS, label: "Ingredients" },
   { id: EditorSection.METHOD, label: "Method" },
@@ -18,7 +18,7 @@ const SECTIONS = [
   { id: EditorSection.SHARING, label: "Who can see it" },
 ];
 
-const SECTION_IDS = SECTIONS.map((section) => section.id);
+export const SECTION_IDS = EDITOR_SECTIONS.map((section) => section.id);
 
 export function EditorSectionNav({
   sectionsWithErrors,
@@ -31,7 +31,7 @@ export function EditorSectionNav({
       className="sticky top-24 hidden self-start lg:block"
     >
       <ul className="space-y-1">
-        {SECTIONS.map((section) => {
+        {EDITOR_SECTIONS.map((section) => {
           const hasError = sectionsWithErrors.has(section.id);
           const current = section.id === activeSection;
           return (

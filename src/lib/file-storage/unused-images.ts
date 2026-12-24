@@ -14,7 +14,7 @@ const logger = createOperationLogger("unused-image-cleanup");
 
 // Photos are stored before their recipe is saved (uploads and imports), so
 // anything younger than this may still be waiting on the editor.
-const GRACE_PERIOD_MS = 24 * 60 * 60 * 1000;
+const GRACE_PERIOD_MS = 7 * 24 * 60 * 60 * 1000;
 const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const FIRST_RUN_DELAY_MS = 60 * 1000;
 const VARIANT_SUFFIX = new RegExp(

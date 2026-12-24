@@ -128,6 +128,16 @@ const DARK_SWATCHES = new Set<RecipeSwatch>([
   RecipeSwatch.COCOA,
 ]);
 
+const DARK_DEEP_TONES = new Set<RecipeSwatch>([
+  RecipeSwatch.TOMATO,
+  RecipeSwatch.AUBERGINE,
+  RecipeSwatch.RADISH,
+  RecipeSwatch.HERB,
+  RecipeSwatch.CARROT,
+  RecipeSwatch.LAVENDER,
+  RecipeSwatch.MUSHROOM,
+]);
+
 const SWATCH_VALUES = new Set<string>(Object.values(RecipeSwatch));
 
 export function isRecipeSwatch(value: string | null): value is RecipeSwatch {
@@ -161,6 +171,14 @@ export function swatchClasses(swatch: RecipeSwatch): SwatchClasses {
 
 export function isDarkSwatch(swatch: RecipeSwatch): boolean {
   return DARK_SWATCHES.has(swatch);
+}
+
+// The ring that sets a member's avatar apart from a recipe tile, even when
+// both have the same colour. Without a photo the avatar sits on the tile's
+// circle, which is the deep tone.
+export function memberRing(swatch: RecipeSwatch, hasPhoto: boolean): string {
+  const dark = hasPhoto ? isDarkSwatch(swatch) : DARK_DEEP_TONES.has(swatch);
+  return dark ? "ring-white" : "ring-ink-fixed";
 }
 
 export function stepSwatch(base: RecipeSwatch, index: number): RecipeSwatch {

@@ -1,0 +1,1 @@
+ALTER TABLE `recipe_notes` ADD `is_pinned` integer DEFAULT false NOT NULL;

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { RecipeImageSize } from "@/lib/types";
 import type { JournalGroup } from "@/lib/types/journal-types";
 import { cn } from "@/lib/utils";
 import {
@@ -7,6 +8,7 @@ import {
   journalEntryHeading,
   journalRecipeTitles,
 } from "@/lib/utils/journal";
+import { recipeImageUrl } from "@/lib/utils/recipe-image-url";
 import { resolveSwatch, swatchClasses } from "@/lib/utils/swatches";
 
 interface OnThisDayCardProps {
@@ -68,7 +70,10 @@ export function OnThisDayCard({ groups }: OnThisDayCardProps) {
                       >
                         {photo && (
                           <Image
-                            src={`/api/recipes/images/${photo.filename}`}
+                            src={recipeImageUrl(
+                              photo.filename,
+                              RecipeImageSize.THUMBNAIL,
+                            )}
                             alt=""
                             fill
                             sizes="64px"

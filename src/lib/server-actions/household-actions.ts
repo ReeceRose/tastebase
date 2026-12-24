@@ -4,6 +4,7 @@ import { and, asc, count, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema.base";
 import { recipeFavorites, recipes } from "@/db/schema.recipes";
+import { areSignUpsOpen } from "@/lib/auth/sign-up-policy";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
 import { visibleTo } from "@/lib/search/recipe-summaries";
 import { getAuthenticatedUser } from "@/lib/server-actions/base";
@@ -79,5 +80,17 @@ export async function getHouseholdOverview(): Promise<
     if (isNextRedirectError(error)) throw error;
     logError(logger, "Failed to load household overview", error);
     return [];
+  }
+}
+
+// null when it couldn't be checked, so the page claims neither
+export async function getSignUpsOpen(): Promise<boolean | null> {
+  try {
+    await getAuthenticatedUser();
+    return await areSignUpsOpen();
+  } catch (error) {
+    if (isNextRedirectError(error)) throw error;
+    logError(logger, "Failed to check whether sign-ups are open", error);
+    return null;
   }
 }

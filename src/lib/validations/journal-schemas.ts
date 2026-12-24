@@ -6,8 +6,8 @@ import {
   JOURNAL_RECIPE_MAX,
   JOURNAL_TITLE_MAX,
 } from "@/lib/utils/journal";
+import { isStoredImageName } from "@/lib/utils/stored-image-name";
 
-const STORED_IMAGE_NAME = /^[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/i;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const optionalText = (max: number, message: string) =>
@@ -19,7 +19,7 @@ const optionalText = (max: number, message: string) =>
     .transform((value) => (value ? value : null));
 
 export const journalPhotoSchema = z.object({
-  filename: z.string().regex(STORED_IMAGE_NAME, "That photo isn't valid"),
+  filename: z.string().refine(isStoredImageName, "That photo isn't valid"),
   originalName: z.string().max(255).nullable(),
   mimeType: z.string().min(1).max(100),
   fileSize: z.number().int().positive(),

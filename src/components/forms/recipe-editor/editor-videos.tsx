@@ -16,6 +16,7 @@ import {
   type EditorVideoTileData,
 } from "@/components/forms/recipe-editor/editor-video-tile";
 import { EditorVideoUpload } from "@/components/forms/recipe-editor/editor-video-upload";
+import { DeleteMediaDialog } from "@/components/modals/delete-media-dialog";
 import {
   type VideoPreview,
   VideoPreviewDialog,
@@ -24,7 +25,7 @@ import {
   attachVideosToRecipe,
   deleteRecipeVideoAction,
 } from "@/lib/server-actions/recipe-video-actions";
-import { PhotoRole } from "@/lib/types";
+import { EditorMediaKind, PhotoRole } from "@/lib/types";
 import type {
   ImportedVideo,
   ImportedVideoEmbed,
@@ -110,6 +111,7 @@ export function EditorVideos({
   const [isWorking, startWork] = useTransition();
   const [addedByUrl, setAddedByUrl] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<VideoPreview | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const { getValues, setValue } = useFormContext<RecipeEditorValues>();
   const [importedStepKeys] = useState(() =>
     (getValues("instructions") ?? []).map((instruction) => instruction.key),
@@ -189,7 +191,7 @@ export function EditorVideos({
     });
 
   const tiles: EditorVideoTileData[] = recipeId
-    ? videos.map((video) => savedTile(video, () => removeSaved(video.id)))
+    ? videos.map((video) => savedTile(video, () => setDeletingId(video.id)))
     : [
         ...pending.map((video) => ({
           key: video.filename,
@@ -281,6 +283,16 @@ export function EditorVideos({
           onPreview={setPreview}
         />
       )}
+      <DeleteMediaDialog
+        kind={EditorMediaKind.VIDEO}
+        open={deletingId !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeletingId(null);
+        }}
+        onConfirm={() => {
+          if (deletingId) removeSaved(deletingId);
+        }}
+      />
       <VideoPreviewDialog preview={preview} onClose={() => setPreview(null)} />
     </div>
   );

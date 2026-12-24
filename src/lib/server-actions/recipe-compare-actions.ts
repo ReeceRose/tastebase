@@ -4,6 +4,7 @@ import { and, asc, notInArray, or } from "drizzle-orm";
 import { db } from "@/db";
 import { recipes } from "@/db/schema.recipes";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
+import { visibleTo } from "@/lib/search/recipe-summaries";
 import { contains, likePattern } from "@/lib/search/recipe-text-search";
 import { getAuthenticatedUser } from "@/lib/server-actions/base";
 import { getRecipeBySlug } from "@/lib/server-actions/recipe-actions";
@@ -15,7 +16,6 @@ import type {
   CompareRecipesResult,
 } from "@/lib/types/recipe-compare-types";
 import { isNextRedirectError } from "@/lib/utils";
-import { recipeIsVisibleTo } from "@/lib/utils/linked-recipes";
 import { MAX_COMPARE_RECIPES } from "@/lib/utils/recipe-compare";
 import { averageRating } from "@/lib/utils/recipe-utils";
 import { resolveSwatch } from "@/lib/utils/swatches";
@@ -120,7 +120,7 @@ export async function searchRecipesToCompare(
       .from(recipes)
       .where(
         and(
-          recipeIsVisibleTo(user.id),
+          visibleTo(user.id),
           ...(excludeIds.length > 0
             ? [notInArray(recipes.id, excludeIds)]
             : []),

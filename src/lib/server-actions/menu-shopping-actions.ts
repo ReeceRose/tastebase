@@ -11,6 +11,7 @@ import { loadMenuShoppingData } from "@/lib/menus/menu-shopping";
 import { getAuthenticatedUser } from "@/lib/server-actions/base";
 import type { ServerActionResult } from "@/lib/server-actions/utils";
 import type {
+  MenuShopping,
   ShoppingData,
   ShoppingListEdits,
 } from "@/lib/types/shopping-list-types";
@@ -34,6 +35,37 @@ export async function getMenuShoppingData(
   }
 }
 
+// Null when there's no such menu, or the person can't see it
+export async function getMenuShopping(
+  slug: string,
+): Promise<ServerActionResult<MenuShopping | null>> {
+  try {
+    const user = await getAuthenticatedUser();
+    const menu = await loadMenuDetail(slug, user.id);
+    if (!menu) return { success: true, data: null };
+    const data = await loadMenuShoppingData(menu, user.id);
+    return {
+      success: true,
+      data: {
+        menu: {
+          id: menu.id,
+          slug: menu.slug,
+          title: menu.title,
+          eventDate: menu.eventDate,
+          printTheme: menu.printTheme,
+          shoppingEdits: menu.shoppingEdits,
+          isOwner: menu.isOwner,
+        },
+        data,
+      },
+    };
+  } catch (error) {
+    if (isNextRedirectError(error)) throw error;
+    logError(logger, "Failed to load menu shopping page", error, { slug });
+    return { success: false, error: "The shopping list didn't load" };
+  }
+}
+
 export async function saveShoppingListEdits(
   menuId: string,
   edits: ShoppingListEdits,
@@ -52,6 +84,7 @@ export async function saveShoppingListEdits(
       .set({ shoppingEdits: parsed.data })
       .where(and(eq(menus.id, menu.id), eq(menus.userId, user.id)));
     revalidatePath(`/menus/${menu.slug}`);
+    revalidatePath(`/menus/${menu.slug}/shopping`);
     return { success: true, data: null };
   } catch (error) {
     if (isNextRedirectError(error)) throw error;

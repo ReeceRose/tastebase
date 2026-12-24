@@ -1,27 +1,18 @@
 "use client";
 
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  ListChecks,
-  TimerReset,
-  X,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ListChecks, X } from "lucide-react";
+import { nanoid } from "nanoid";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useTransition,
-} from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { CookFinishForm } from "@/components/forms/cook-finish-form";
+import { LeaveCookingDialog } from "@/components/modals/leave-cooking-dialog";
+import { CookStep } from "@/components/recipes/cook-step";
+import { EndedTimers, RunningTimers } from "@/components/recipes/cook-timers";
 import { IngredientList } from "@/components/recipes/ingredient-list";
 import { PhotoStrip } from "@/components/recipes/photo-strip";
-import { RecipeVideoItem } from "@/components/recipes/recipe-video-item";
+import { ScaledNote } from "@/components/recipes/scaled-note";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -29,39 +20,55 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useCookFinish } from "@/hooks/use-cook-finish";
+import { useCookSession } from "@/hooks/use-cook-session";
+import { useInertBackground } from "@/hooks/use-inert-background";
 import { useIngredientTicks } from "@/hooks/use-ingredient-ticks";
-import { formatCountdown, useStepTimers } from "@/hooks/use-step-timers";
 import { useWakeLock } from "@/hooks/use-wake-lock";
 import { recordRecipeCook } from "@/lib/server-actions/recipe-cook-actions";
 import {
   ButtonVariant,
+  LeaveCookingReason,
   type MeasurementUnit,
   PhotoRole,
   type RecipeSwatch,
   type TemperatureUnit,
+  WakeLockStatus,
 } from "@/lib/types";
+import type { RecipeView, TouchPoint } from "@/lib/types/cook-types";
 import type { RecipeWithRelations } from "@/lib/types/recipe-types";
 import { cn } from "@/lib/utils";
-import { convertTemperaturesInText } from "@/lib/utils/ingredient-scaling";
-import { photosForStep, photosWithRole } from "@/lib/utils/photo-tags";
-import { videosForStep } from "@/lib/utils/recipe-videos";
+import { isBlankFinish } from "@/lib/utils/cook-finish";
+import { servingsFactor } from "@/lib/utils/ingredient-scaling";
+import { photosWithRole } from "@/lib/utils/photo-tags";
+import { recipeViewHref } from "@/lib/utils/recipe-view";
 import { matchStepIngredients } from "@/lib/utils/step-ingredients";
 import { isDarkSwatch, swatchClasses } from "@/lib/utils/swatches";
-import { formatTotalTime } from "@/lib/utils/time-formatting";
-import { formatTemperatureForDisplay } from "@/lib/utils/unit-conversions";
+import { swipeDirection } from "@/lib/utils/swipe";
 
 interface CookModeProps {
   recipe: RecipeWithRelations;
   swatch: RecipeSwatch;
+  view: RecipeView;
   measurementSystem: MeasurementUnit;
   temperatureUnit: TemperatureUnit;
 }
 
-const SWIPE_DISTANCE = 60;
+const OPEN_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"]';
+const OWN_ARROW_KEYS_SELECTOR =
+  'input:not([type="checkbox"]), textarea, select, video';
+const OWN_SWIPE_SELECTOR = "[data-own-swipe], video, iframe";
+
+const SCREEN_NOTES: Record<WakeLockStatus, string | null> = {
+  [WakeLockStatus.PENDING]: null,
+  [WakeLockStatus.ON]: "Screen stays on",
+  [WakeLockStatus.UNAVAILABLE]: "Your screen may sleep",
+};
 
 export function CookMode({
   recipe,
   swatch,
+  view,
   measurementSystem,
   temperatureUnit,
 }: CookModeProps) {
@@ -72,17 +79,29 @@ export function CookMode({
     () => [...recipe.instructions].sort((a, b) => a.stepNumber - b.stepNumber),
     [recipe.instructions],
   );
-  const [index, setIndex] = useState(0);
+  const session = useCookSession(recipe.id, steps.length);
+  const { index, go, running, ended, now } = session;
+  const { finish: finished, begin, change, forget } = useCookFinish(recipe.id);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaveReason, setLeaveReason] = useState<LeaveCookingReason>(
+    LeaveCookingReason.EXIT,
+  );
   const [isFinishing, startFinishing] = useTransition();
   const { ticked, toggle } = useIngredientTicks(recipe.id);
-  const screenOn = useWakeLock();
-  const touchStart = useRef<number | null>(null);
-  const recipeHref = `/recipes/${recipe.slug}`;
+  const screenNote = SCREEN_NOTES[useWakeLock(finished === null)];
+  const layerRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const touchStart = useRef<TouchPoint | null>(null);
+  useInertBackground(layerRef);
 
-  const { timers, now, start, cancel } = useStepTimers((timer) => {
-    toast.success(`Time's up: ${timer.label}`);
-  });
+  const original = recipe.servings;
+  const scaledTo =
+    original && view.servings && view.servings !== original
+      ? view.servings
+      : null;
+  const factor = servingsFactor(original, scaledTo ?? 0);
+  const recipeHref = recipeViewHref(recipe.slug, view);
 
   const stepIngredients = useMemo(
     () =>
@@ -94,187 +113,315 @@ export function CookMode({
   );
 
   const step = steps[index];
-  const usedHere = stepIngredients[index] ?? [];
   const isLast = index === steps.length - 1;
-  const stepPhotos = step ? photosForStep(recipe.images, step.stepNumber) : [];
-  const stepVideos = step ? videosForStep(recipe.videos, step.stepNumber) : [];
-  const finishedPhotos = isLast
-    ? photosWithRole(recipe.images, PhotoRole.FINISHED)
-    : [];
   const ingredientPhotos = photosWithRole(recipe.images, PhotoRole.INGREDIENTS);
-  const stepTime = step?.timeMinutes ?? null;
-  const stepTimer = step
-    ? timers.find((timer) => timer.stepId === step.id)
-    : undefined;
-  const otherTimers = timers.filter((timer) => timer.stepId !== step?.id);
+  const status = [
+    steps.length > 0 ? `Step ${index + 1} of ${steps.length}` : "No steps yet",
+    scaledTo ? `Scaled to ${scaledTo}` : null,
+    screenNote,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
-  const go = useCallback(
-    (delta: number) =>
-      setIndex((current) =>
-        Math.min(Math.max(current + delta, 0), Math.max(steps.length - 1, 0)),
-      ),
-    [steps.length],
-  );
+  const askToLeave = (reason: LeaveCookingReason) => {
+    setLeaveReason(reason);
+    setLeaveOpen(true);
+  };
 
-  const finish = () => {
+  const leave = () => {
+    session.dismissEnded();
+    router.push(recipeHref);
+  };
+
+  const leaveFinished = () => {
+    forget();
+    router.push(recipeHref);
+  };
+
+  const exit = () => {
+    if (finished) {
+      if (isBlankFinish(finished)) leaveFinished();
+      return;
+    }
+    if (running.length > 0) askToLeave(LeaveCookingReason.EXIT);
+    else leave();
+  };
+
+  const record = () => {
     startFinishing(async () => {
-      const result = await recordRecipeCook(recipe.id);
-      if (result.success) {
-        toast.success("Nice. Marked as cooked.", {
-          action: {
-            label: "Add a photo",
-            onClick: () => router.push(`${recipeHref}?log=1`),
-          },
-        });
+      const result = await recordRecipeCook(recipe.id).catch(() => null);
+      if (!result?.success || !result.cookedOn) {
+        toast.error(
+          result?.error ??
+            "Couldn't mark this recipe as cooked. Check your connection and try again.",
+        );
+        return;
       }
-      router.push(recipeHref);
+      session.clear();
+      begin({
+        entryId: nanoid(),
+        cookedOn: result.cookedOn,
+        timesCooked: result.timesCooked,
+        rating: null,
+        content: "",
+        photos: [],
+        onlyMe: !recipe.isPublic,
+        savedAt: Date.now(),
+      });
     });
   };
 
+  const finish = () => {
+    if (session.justMoved()) return;
+    if (running.length > 0) askToLeave(LeaveCookingReason.FINISH);
+    else record();
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new step starts at the top
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [index]);
+
+  const finishedShown = finished !== null;
+  const exitRef = useRef(exit);
+  useEffect(() => {
+    exitRef.current = exit;
+  });
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (drawerOpen || event.defaultPrevented) return;
+      if (event.defaultPrevented) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (document.querySelector(OPEN_DIALOG_SELECTOR)) return;
+      if (event.key === "Escape") exitRef.current();
+      if (finishedShown) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest(OWN_ARROW_KEYS_SELECTOR)
+      ) {
+        return;
+      }
       if (event.key === "ArrowRight") go(1);
       if (event.key === "ArrowLeft") go(-1);
-      if (event.key === "Escape") router.push(recipeHref);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [drawerOpen, go, router, recipeHref]);
+  }, [go, finishedShown]);
 
-  const temperature = step?.temperature
-    ? formatTemperatureForDisplay(step.temperature, temperatureUnit)
-    : null;
+  const onTouchStart = (event: React.TouchEvent<HTMLElement>) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const touch = event.touches[0];
+    const ours =
+      event.touches.length === 1 &&
+      target !== null &&
+      event.currentTarget.contains(target) &&
+      !target.closest(OWN_SWIPE_SELECTOR);
+    touchStart.current = ours ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+
+  const onTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
+    const start = touchStart.current;
+    const touch = event.changedTouches[0];
+    touchStart.current = null;
+    if (!start || !touch) return;
+    const direction = swipeDirection(start, {
+      x: touch.clientX,
+      y: touch.clientY,
+    });
+    if (direction !== 0) go(direction);
+  };
+
+  const endedTimers = (
+    <EndedTimers timers={ended} now={now} onDismiss={session.removeTimer} />
+  );
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background">
-      <header className={cn("px-4 pt-4 pb-3 sm:px-8", classes.bg, classes.fg)}>
-        <div className="flex items-center gap-3">
-          <Link
-            href={recipeHref}
-            aria-label="Leave cook mode"
-            className="grid size-11 shrink-0 place-items-center rounded-full outline-none hover:bg-black/10 focus-visible:ring-[3px] focus-visible:ring-ring"
+    <div
+      ref={layerRef}
+      className="fixed inset-0 z-50 flex flex-col bg-background"
+    >
+      {finished ? (
+        <CookFinishForm
+          recipeId={recipe.id}
+          recipeTitle={recipe.title}
+          swatch={swatch}
+          finish={finished}
+          onChange={change}
+          onDone={leaveFinished}
+        />
+      ) : (
+        <>
+          <header
+            className={cn("px-4 pt-4 pb-3 sm:px-8", classes.bg, classes.fg)}
           >
-            <X className="size-5" />
-          </Link>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-extrabold tracking-[-0.02em]">
-              {recipe.title}
-            </p>
-            <p className="text-meta opacity-85">
-              {steps.length > 0
-                ? `Step ${index + 1} of ${steps.length}`
-                : "No steps yet"}
-              {screenOn ? " · Screen stays on" : ""}
-            </p>
-          </div>
-          <Button
-            variant={ButtonVariant.SECONDARY}
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Ingredients"
-          >
-            <ListChecks className="size-5" />
-            <span className="hidden sm:inline">Ingredients</span>
-          </Button>
-        </div>
-        <ol className="mt-3 flex gap-1" aria-hidden>
-          {steps.map((item, position) => (
-            <li
-              key={item.id}
-              className={cn(
-                "h-1.5 flex-1 rounded-full transition-colors duration-200",
-                position <= index
-                  ? dark
-                    ? "bg-white"
-                    : "bg-ink-fixed"
-                  : dark
-                    ? "bg-white/30"
-                    : "bg-black/15",
-              )}
-            />
-          ))}
-        </ol>
-      </header>
+            <div className="flex items-center gap-3">
+              <Link
+                href={recipeHref}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                  event.preventDefault();
+                  exit();
+                }}
+                aria-label="Leave cook mode"
+                className="grid size-11 shrink-0 place-items-center rounded-full outline-none hover:bg-black/10 focus-visible:ring-[3px] focus-visible:ring-ring"
+              >
+                <X className="size-5" />
+              </Link>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-lg font-extrabold tracking-[-0.02em]">
+                  {recipe.title}
+                </p>
+                <p className="text-meta">{status}</p>
+              </div>
+              <Button
+                variant={ButtonVariant.SECONDARY}
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Ingredients"
+              >
+                <ListChecks className="size-5" />
+                <span className="hidden sm:inline">Ingredients</span>
+              </Button>
+            </div>
+            <ol className="mt-3 flex gap-1" aria-hidden>
+              {steps.map((item, position) => (
+                <li
+                  key={item.id}
+                  className={cn(
+                    "h-1.5 flex-1 rounded-full transition-colors duration-200",
+                    position <= index
+                      ? dark
+                        ? "bg-white"
+                        : "bg-ink-fixed"
+                      : dark
+                        ? "bg-white/30"
+                        : "bg-black/15",
+                  )}
+                />
+              ))}
+            </ol>
+          </header>
 
-      <main
-        className="flex flex-1 flex-col overflow-y-auto px-5 py-8 sm:px-10 lg:px-20"
-        onTouchStart={(event) => {
-          touchStart.current = event.touches[0]?.clientX ?? null;
-        }}
-        onTouchEnd={(event) => {
-          if (touchStart.current === null) return;
-          const distance =
-            (event.changedTouches[0]?.clientX ?? touchStart.current) -
-            touchStart.current;
-          touchStart.current = null;
-          if (distance <= -SWIPE_DISTANCE) go(1);
-          if (distance >= SWIPE_DISTANCE) go(-1);
-        }}
-      >
-        {step ? (
-          <div className="mx-auto w-full max-w-3xl" aria-live="polite">
-            <span
-              className={cn(
-                "grid size-16 place-items-center rounded-full text-3xl font-extrabold",
-                classes.bg,
-                classes.fg,
-              )}
+          {session.resumed && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-muted px-5 py-2 text-meta"
             >
-              {index + 1}
-            </span>
-            <p className="mt-6 text-[28px] leading-[1.2] font-semibold tracking-[-0.015em] sm:text-[38px]">
-              {convertTemperaturesInText(step.instruction, temperatureUnit)}
-            </p>
-            {step.notes && (
-              <p className="mt-4 text-lead text-muted-foreground">
-                {step.notes}
+              Picked up at step {index + 1}, where you left off.
+              <Button
+                variant={ButtonVariant.OUTLINE}
+                size="sm"
+                onClick={() => session.goTo(0)}
+              >
+                Start from step 1
+              </Button>
+            </div>
+          )}
+
+          <main
+            ref={mainRef}
+            className="flex flex-1 flex-col overflow-y-auto px-5 py-8 sm:px-10 lg:px-20"
+            onTouchStart={onTouchStart}
+            onTouchEnd={onTouchEnd}
+            onTouchCancel={() => {
+              touchStart.current = null;
+            }}
+          >
+            {step ? (
+              <CookStep
+                recipe={recipe}
+                step={step}
+                index={index}
+                isLast={isLast}
+                swatch={swatch}
+                temperatureUnit={temperatureUnit}
+                ingredients={stepIngredients[index] ?? []}
+                factor={factor}
+                scaledTo={scaledTo}
+                system={measurementSystem}
+                ticked={ticked}
+                onToggle={toggle}
+                timer={
+                  running.find((timer) => timer.stepId === step.id) ?? null
+                }
+                now={now}
+                onStartTimer={session.startTimer}
+                onCancelTimer={session.removeTimer}
+              />
+            ) : (
+              <p className="mx-auto max-w-xl text-center text-lead text-muted-foreground">
+                This recipe has no steps written down yet. Add some from the
+                editor.
               </p>
             )}
+          </main>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              {temperature && (
-                <span className="rounded-full bg-card px-4 py-2 text-lead font-extrabold tabular">
-                  {temperature}
-                </span>
-              )}
-              {stepTime && !stepTimer && (
-                <Button
-                  variant={ButtonVariant.ACCENT}
-                  size="lg"
-                  onClick={() => start(step.id, `step ${index + 1}`, stepTime)}
-                >
-                  Start {formatTotalTime(stepTime)} timer
-                </Button>
-              )}
-              {stepTimer && (
-                <div className="flex items-center gap-2 rounded-full bg-accent py-1.5 pr-1.5 pl-5 text-accent-foreground">
-                  <span
-                    className="text-2xl font-extrabold tabular"
-                    role="timer"
-                    aria-live="off"
-                  >
-                    {formatCountdown(stepTimer.endsAt - now)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => cancel(step.id)}
-                    aria-label="Cancel timer"
-                    className="grid size-10 place-items-center rounded-full bg-black/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-                  >
-                    <TimerReset className="size-5" />
-                  </button>
-                </div>
-              )}
+          {(ended.length > 0 || running.length > 0) && (
+            <div className="mx-auto w-full max-w-3xl space-y-2 px-5 py-2">
+              {endedTimers}
+              <RunningTimers
+                timers={running.filter((timer) => timer.stepId !== step?.id)}
+                now={now}
+              />
             </div>
+          )}
 
-            {index === 0 && ingredientPhotos.length > 0 && (
-              <section
-                aria-label="Ingredients to gather"
-                className="mt-8 space-y-3"
+          <footer className="flex gap-3 border-t-2 border-border bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8">
+            <Button
+              variant={ButtonVariant.OUTLINE}
+              size="lg"
+              onClick={() => go(-1)}
+              disabled={index === 0}
+              className="flex-1 sm:flex-none"
+            >
+              <ArrowLeft className="size-5" />
+              Back
+            </Button>
+            {isLast || steps.length === 0 ? (
+              <Button
+                size="lg"
+                onClick={finish}
+                disabled={isFinishing}
+                className="flex-[2] sm:ml-auto sm:flex-none"
               >
-                <h2 className="text-meta text-muted-foreground">
-                  Gather your ingredients
-                </h2>
+                <Check className="size-5" />
+                {isFinishing ? "Saving…" : "Finish cooking"}
+              </Button>
+            ) : (
+              <Button
+                size="lg"
+                onClick={() => go(1)}
+                className="flex-[2] sm:ml-auto sm:flex-none"
+              >
+                Next step
+                <ArrowRight className="size-5" />
+              </Button>
+            )}
+          </footer>
+
+          <LeaveCookingDialog
+            open={leaveOpen}
+            reason={leaveReason}
+            timerCount={running.length}
+            onOpenChange={setLeaveOpen}
+            onConfirm={
+              leaveReason === LeaveCookingReason.FINISH ? record : leave
+            }
+          />
+
+          <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+            <SheetContent
+              side="right"
+              className="w-full overflow-y-auto p-6 sm:max-w-md"
+            >
+              <SheetTitle>Ingredients</SheetTitle>
+              <SheetDescription className="sr-only">
+                Tick ingredients off as you use them.
+              </SheetDescription>
+              {endedTimers}
+              {original && scaledTo && (
+                <ScaledNote original={original} servings={scaledTo} />
+              )}
+              {ingredientPhotos.length > 0 && (
                 <PhotoStrip
                   images={ingredientPhotos}
                   title={`${recipe.title}, ingredients`}
@@ -282,163 +429,20 @@ export function CookMode({
                   large
                   label="Ingredient photos"
                 />
-              </section>
-            )}
-
-            {stepPhotos.length > 0 && (
-              <div className="mt-8">
-                <PhotoStrip
-                  key={step.id}
-                  images={stepPhotos}
-                  title={`${recipe.title}, step ${index + 1}`}
-                  minimum={1}
-                  large
-                  label="Photos for this step"
-                />
-              </div>
-            )}
-
-            {stepVideos.length > 0 && (
-              <ul
-                key={step.id}
-                className={cn(
-                  "mt-8 grid gap-3",
-                  stepVideos.length > 1 && "sm:grid-cols-2",
-                )}
-                aria-label="Videos for this step"
-              >
-                {stepVideos.map((video) => (
-                  <li key={video.id}>
-                    <RecipeVideoItem
-                      video={video}
-                      title={`Step ${index + 1} video`}
-                      clip
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {usedHere.length > 0 && (
-              <section
-                aria-label="Ingredients for this step"
-                className="mt-8 rounded-tile bg-card p-5 sm:p-6"
-              >
-                <h2 className="mb-1 text-meta text-muted-foreground">
-                  For this step
-                </h2>
-                <IngredientList
-                  ingredients={usedHere}
-                  factor={1}
-                  system={measurementSystem}
-                  ticked={ticked}
-                  onToggle={toggle}
-                  large
-                  linksInNewTab
-                />
-              </section>
-            )}
-
-            {finishedPhotos.length > 0 && (
-              <section
-                aria-label="What you're aiming for"
-                className="mt-8 space-y-3"
-              >
-                <h2 className="text-meta text-muted-foreground">
-                  What you're aiming for
-                </h2>
-                <PhotoStrip
-                  images={finishedPhotos}
-                  title={`${recipe.title}, finished`}
-                  minimum={1}
-                  large
-                  label="Finished dish photos"
-                />
-              </section>
-            )}
-          </div>
-        ) : (
-          <p className="mx-auto max-w-xl text-center text-lead text-muted-foreground">
-            This recipe has no steps written down yet. Add some from the editor.
-          </p>
-        )}
-      </main>
-
-      {otherTimers.length > 0 && (
-        <div className="flex flex-wrap justify-center gap-2 px-5 pb-2">
-          {otherTimers.map((timer) => (
-            <span
-              key={timer.stepId}
-              className="rounded-full bg-accent px-3 py-1 text-meta text-accent-foreground tabular"
-            >
-              {timer.label}: {formatCountdown(timer.endsAt - now)}
-            </span>
-          ))}
-        </div>
+              )}
+              <IngredientList
+                ingredients={recipe.ingredients}
+                factor={factor}
+                system={measurementSystem}
+                ticked={ticked}
+                onToggle={toggle}
+                large
+                linksInNewTab
+              />
+            </SheetContent>
+          </Sheet>
+        </>
       )}
-
-      <footer className="flex gap-3 border-t-2 border-border bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8">
-        <Button
-          variant={ButtonVariant.OUTLINE}
-          size="lg"
-          onClick={() => go(-1)}
-          disabled={index === 0}
-          className="flex-1 sm:flex-none"
-        >
-          <ArrowLeft className="size-5" />
-          Back
-        </Button>
-        {isLast || steps.length === 0 ? (
-          <Button
-            size="lg"
-            onClick={finish}
-            disabled={isFinishing}
-            className="flex-[2] sm:ml-auto sm:flex-none"
-          >
-            <Check className="size-5" />
-            {isFinishing ? "Saving…" : "Finish cooking"}
-          </Button>
-        ) : (
-          <Button
-            size="lg"
-            onClick={() => go(1)}
-            className="flex-[2] sm:ml-auto sm:flex-none"
-          >
-            Next step
-            <ArrowRight className="size-5" />
-          </Button>
-        )}
-      </footer>
-
-      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent
-          side="right"
-          className="w-full overflow-y-auto p-6 sm:max-w-md"
-        >
-          <SheetTitle>Ingredients</SheetTitle>
-          <SheetDescription className="sr-only">
-            Tick ingredients off as you use them.
-          </SheetDescription>
-          {ingredientPhotos.length > 0 && (
-            <PhotoStrip
-              images={ingredientPhotos}
-              title={`${recipe.title}, ingredients`}
-              minimum={1}
-              large
-              label="Ingredient photos"
-            />
-          )}
-          <IngredientList
-            ingredients={recipe.ingredients}
-            factor={1}
-            system={measurementSystem}
-            ticked={ticked}
-            onToggle={toggle}
-            large
-            linksInNewTab
-          />
-        </SheetContent>
-      </Sheet>
     </div>
   );
 }

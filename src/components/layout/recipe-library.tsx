@@ -5,6 +5,7 @@ import {
   RecipeLibraryResultsSkeleton,
   RecipeLibraryToolbarSkeleton,
 } from "@/components/skeletons/recipe-library-skeletons";
+import { loadLibraryPage } from "@/lib/search/library-page";
 import { getLibraryFacets } from "@/lib/server-actions/library-actions";
 import type { LibraryFilters } from "@/lib/types/recipe-types";
 import { libraryParamsToQuery } from "@/lib/utils/library-params";
@@ -25,6 +26,9 @@ async function LibraryToolbarLoader({
   basePath,
   currentUserId,
 }: LibrarySectionProps) {
+  const total = loadLibraryPage(filters)
+    .then((page) => (page.error ? null : page.total))
+    .catch(() => null);
   const facets = await getLibraryFacets();
   return (
     <RecipeLibraryToolbar
@@ -32,6 +36,7 @@ async function LibraryToolbarLoader({
       facets={facets}
       basePath={basePath}
       currentUserId={currentUserId}
+      total={total}
     />
   );
 }

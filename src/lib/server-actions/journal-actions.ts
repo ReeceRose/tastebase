@@ -1,6 +1,16 @@
 "use server";
 
-import { and, count, eq, gte, inArray, lte, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  ne,
+  or,
+  type SQL,
+} from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
@@ -9,15 +19,21 @@ import {
   journalEntryRecipes,
   journalPhotos,
 } from "@/db/schema.journal";
-import { recipeCooks, recipeImages, recipes } from "@/db/schema.recipes";
+import { recipeCooks, recipes } from "@/db/schema.recipes";
+import {
+  deleteUnreferencedImages,
+  imagesInUse,
+  storedImageExists,
+} from "@/lib/file-storage/media-files";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
 import {
   entriesWithRecipe,
   loadJournalEntries,
 } from "@/lib/search/journal-entries";
+import { sharedWithHouse } from "@/lib/search/journal-visibility";
 import { visibleTo } from "@/lib/search/recipe-summaries";
 import { getAuthenticatedUser } from "@/lib/server-actions/base";
-import { JournalEntryKind, type JournalFilter } from "@/lib/types";
+import { JournalEntryKind, JournalFilter } from "@/lib/types";
 import type {
   JournalActionResult,
   JournalEntry,
@@ -29,48 +45,69 @@ import {
   dayToTimestamp,
   JOURNAL_PAGE_SIZE,
   journalFilterKind,
+  journalPageLimit,
   RECIPE_JOURNAL_LIMIT,
 } from "@/lib/utils/journal";
+import { getRequestTimeZone } from "@/lib/utils/request-time-zone";
+import { dayKeyIn, noonIn } from "@/lib/utils/time-zone";
 import { journalEntrySchema } from "@/lib/validations/journal-schemas";
 
 const logger = createOperationLogger("journal-actions");
 
-// A cook logged for a day counts once, even if cook mode already recorded it.
-const SAME_COOK_WINDOW_MS = 18 * 60 * 60 * 1000;
+// Wide enough to cover the whole local day in any time zone.
+const SAME_COOK_SEARCH_MS = 36 * 60 * 60 * 1000;
+// Finishing just after midnight still counts as cooking the evening before.
+const LATE_NIGHT_MS = 4 * 60 * 60 * 1000;
+const NEW_ENTRY_ID = /^[\w-]{21}$/;
 
 interface JournalResult {
   success: boolean;
   entries: JournalEntry[];
+  hasMore: boolean;
   error: string | null;
 }
 
 export async function getJournal(
   filter: JournalFilter,
+  page = 1,
 ): Promise<JournalResult> {
   try {
+    const limit = journalPageLimit(page, JOURNAL_PAGE_SIZE);
     const user = await getAuthenticatedUser();
     const kind = journalFilterKind(filter);
-    const where = and(
-      eq(journalEntries.userId, user.id),
-      ...(kind ? [eq(journalEntries.kind, kind)] : []),
-    ) as SQL;
-    const entries = await loadJournalEntries(user.id, where, JOURNAL_PAGE_SIZE);
-    return { success: true, entries, error: null };
+    const where =
+      filter === JournalFilter.EVERYONE
+        ? sharedWithHouse(user.id)
+        : (and(
+            eq(journalEntries.userId, user.id),
+            ...(kind ? [eq(journalEntries.kind, kind)] : []),
+          ) as SQL);
+    const entries = await loadJournalEntries(user.id, where, limit + 1);
+    return {
+      success: true,
+      entries: entries.slice(0, limit),
+      hasMore: entries.length > limit,
+      error: null,
+    };
   } catch (error) {
     if (isNextRedirectError(error)) throw error;
     logError(logger, "Failed to load journal", error, { filter });
     return {
       success: false,
       entries: [],
+      hasMore: false,
       error: "Your journal didn't load. Try again.",
     };
   }
 }
 
+// Pages grow: page 2 returns everything on pages 1 and 2
 export async function getRecipeJournal(
   recipeId: string,
+  page = 1,
 ): Promise<JournalResult> {
   try {
+    const limit = journalPageLimit(page, RECIPE_JOURNAL_LIMIT);
     const user = await getAuthenticatedUser();
     const where = and(
       entriesWithRecipe(recipeId),
@@ -79,68 +116,55 @@ export async function getRecipeJournal(
         eq(journalEntries.isPrivate, false),
       ),
     ) as SQL;
-    const entries = await loadJournalEntries(
-      user.id,
-      where,
-      RECIPE_JOURNAL_LIMIT,
-    );
-    return { success: true, entries, error: null };
+    const entries = await loadJournalEntries(user.id, where, limit + 1);
+    return {
+      success: true,
+      entries: entries.slice(0, limit),
+      hasMore: entries.length > limit,
+      error: null,
+    };
   } catch (error) {
     if (isNextRedirectError(error)) throw error;
     logError(logger, "Failed to load recipe journal", error, { recipeId });
-    return { success: false, entries: [], error: null };
+    return {
+      success: false,
+      entries: [],
+      hasMore: false,
+      error: "The cook log didn't load. Try again.",
+    };
   }
 }
 
-async function photosInUseElsewhere(filenames: string[]): Promise<boolean> {
-  if (filenames.length === 0) return false;
-  const [[recipeUse], [journalUse]] = await Promise.all([
-    db
-      .select({ value: count() })
-      .from(recipeImages)
-      .where(inArray(recipeImages.filename, filenames)),
-    db
-      .select({ value: count() })
-      .from(journalPhotos)
-      .where(inArray(journalPhotos.filename, filenames)),
-  ]);
-  return (recipeUse?.value ?? 0) + (journalUse?.value ?? 0) > 0;
-}
-
-async function hasCookNear(
+// Whether something other than this entry already counted a cook of the
+// recipe that day, such as cook mode
+async function cookedThatDay(
   recipeId: string,
   userId: string,
-  happenedAt: Date,
+  day: string,
+  zone: string,
+  entryId: string,
 ): Promise<boolean> {
-  const [cook] = await db
-    .select({ id: recipeCooks.id })
+  const noon = dayToTimestamp(day).getTime();
+  const cooks = await db
+    .select({ cookedAt: recipeCooks.cookedAt })
     .from(recipeCooks)
     .where(
       and(
         eq(recipeCooks.recipeId, recipeId),
         eq(recipeCooks.userId, userId),
-        gte(
-          recipeCooks.cookedAt,
-          new Date(happenedAt.getTime() - SAME_COOK_WINDOW_MS),
+        or(
+          isNull(recipeCooks.journalEntryId),
+          ne(recipeCooks.journalEntryId, entryId),
         ),
-        lte(
-          recipeCooks.cookedAt,
-          new Date(happenedAt.getTime() + SAME_COOK_WINDOW_MS),
-        ),
+        gte(recipeCooks.cookedAt, new Date(noon - SAME_COOK_SEARCH_MS)),
+        lte(recipeCooks.cookedAt, new Date(noon + SAME_COOK_SEARCH_MS)),
       ),
-    )
-    .limit(1);
-  return Boolean(cook);
-}
-
-async function deletePhotoFiles(filenames: string[]) {
-  if (filenames.length === 0) return;
-  const { deleteRecipeImage } = await import("@/lib/file-storage");
-  for (const filename of filenames) {
-    await deleteRecipeImage(filename).catch((error) =>
-      logger.warn({ filename, error }, "Failed to delete journal photo file"),
     );
-  }
+  return cooks.some(
+    ({ cookedAt }) =>
+      dayKeyIn(cookedAt, zone) === day ||
+      dayKeyIn(new Date(cookedAt.getTime() - LATE_NIGHT_MS), zone) === day,
+  );
 }
 
 function revalidateJournal(slugs: string[]) {
@@ -203,8 +227,11 @@ async function recipeSlugs(recipeIds: string[]): Promise<string[]> {
   return rows.map((row) => row.slug);
 }
 
+// newEntryId is the id a new entry gets. Sending the same one again after a
+// save whose answer never arrived updates that entry instead of adding another.
 export async function saveJournalEntry(
   input: JournalEntryInput,
+  newEntryId: string | null = null,
 ): Promise<JournalActionResult> {
   try {
     const user = await getAuthenticatedUser();
@@ -216,14 +243,18 @@ export async function saveJournalEntry(
       };
     }
     const entry = parsed.data;
+    if (newEntryId !== null && !NEW_ENTRY_ID.test(newEntryId)) {
+      return { success: false, error: "That entry didn't save. Try again." };
+    }
 
-    const [existing] = entry.id
+    const lookupId = entry.id ?? newEntryId;
+    const [existing] = lookupId
       ? await db
-          .select({ id: journalEntries.id })
+          .select({ id: journalEntries.id, kind: journalEntries.kind })
           .from(journalEntries)
           .where(
             and(
-              eq(journalEntries.id, entry.id),
+              eq(journalEntries.id, lookupId),
               eq(journalEntries.userId, user.id),
             ),
           )
@@ -267,13 +298,20 @@ export async function saveJournalEntry(
     if (kept.size !== entry.photos.length) {
       return { success: false, error: "The same photo is in there twice" };
     }
-    if (await photosInUseElsewhere(added)) {
+    if ((await imagesInUse(added)).size > 0) {
       return { success: false, error: "One of those photos is already used" };
+    }
+    const stored = await Promise.all(added.map(storedImageExists));
+    if (stored.includes(false)) {
+      return {
+        success: false,
+        error: "One of those photos is no longer stored. Add it again.",
+      };
     }
 
     const happenedAt = dayToTimestamp(entry.happenedOn);
     const now = new Date();
-    const entryId = existing?.id ?? nanoid();
+    const entryId = existing?.id ?? newEntryId ?? nanoid();
     const values = {
       kind: entry.kind,
       title: cooked ? null : entry.title,
@@ -284,14 +322,43 @@ export async function saveJournalEntry(
       updatedAt: now,
     };
 
-    const alreadyLinked = new Set(previousLinks.map((link) => link.recipeId));
-    const newlyLinked = links.flatMap((link) =>
-      link.recipeId && !alreadyLinked.has(link.recipeId) ? [link.recipeId] : [],
+    // The entry's own cooks are worked out again on every save, so changing its
+    // recipes, date or kind corrects the counts. A recipe it already had with
+    // no cook of its own was counted elsewhere, so it isn't added again.
+    const ownCooks = existing
+      ? await db
+          .select({
+            recipeId: recipeCooks.recipeId,
+            cookedAt: recipeCooks.cookedAt,
+          })
+          .from(recipeCooks)
+          .where(eq(recipeCooks.journalEntryId, existing.id))
+      : [];
+    const ownCookRecipes = new Set(ownCooks.map((cook) => cook.recipeId));
+    const alreadyLinked = new Set(
+      existing?.kind === JournalEntryKind.COOKED
+        ? previousLinks.map((link) => link.recipeId)
+        : [],
     );
+    const zone = await getRequestTimeZone();
+    const localNoon = noonIn(entry.happenedOn, zone);
+    const cookedAt = localNoon > now ? now : localNoon;
     const cookRecipeIds: string[] = [];
     if (cooked) {
-      for (const recipeId of newlyLinked) {
-        if (!(await hasCookNear(recipeId, user.id, happenedAt))) {
+      for (const { recipeId } of links) {
+        if (!recipeId) continue;
+        if (alreadyLinked.has(recipeId) && !ownCookRecipes.has(recipeId)) {
+          continue;
+        }
+        if (
+          !(await cookedThatDay(
+            recipeId,
+            user.id,
+            entry.happenedOn,
+            zone,
+            entryId,
+          ))
+        ) {
           cookRecipeIds.push(recipeId);
         }
       }
@@ -340,6 +407,9 @@ export async function saveJournalEntry(
           )
           .run();
       }
+      tx.delete(recipeCooks)
+        .where(eq(recipeCooks.journalEntryId, entryId))
+        .run();
       if (cookRecipeIds.length > 0) {
         tx.insert(recipeCooks)
           .values(
@@ -347,20 +417,21 @@ export async function saveJournalEntry(
               id: nanoid(),
               recipeId,
               userId: user.id,
-              cookedAt: happenedAt > now ? now : happenedAt,
+              cookedAt,
+              journalEntryId: entryId,
             })),
           )
           .run();
       }
     });
 
-    await deletePhotoFiles(removed);
+    await deleteUnreferencedImages(removed);
 
     const touched = [...links, ...previousLinks].flatMap((link) =>
       link.recipeId ? [link.recipeId] : [],
     );
     revalidateJournal(await recipeSlugs([...new Set(touched)]));
-    if (cookRecipeIds.length > 0) revalidatePath("/");
+    revalidatePath("/");
 
     logger.info(
       {
@@ -413,9 +484,13 @@ export async function deleteJournalEntry(
       tx.delete(journalEntryRecipes)
         .where(eq(journalEntryRecipes.entryId, entryId))
         .run();
+      tx.delete(recipeCooks)
+        .where(eq(recipeCooks.journalEntryId, entryId))
+        .run();
       tx.delete(journalEntries).where(eq(journalEntries.id, entryId)).run();
     });
-    await deletePhotoFiles(photos.map((photo) => photo.filename));
+    await deleteUnreferencedImages(photos.map((photo) => photo.filename));
+    revalidatePath("/");
 
     revalidateJournal(
       await recipeSlugs(

@@ -1,4 +1,4 @@
-import type { MeasurementUnit } from "@/lib/types";
+import { MeasurementUnit } from "@/lib/types";
 import type {
   ShoppingList,
   ShoppingListEdits,
@@ -172,4 +172,33 @@ export function scaleShoppingSources(
 export function recipeShoppingSubtitle(servings: number | null): string {
   if (!servings) return "";
   return servings === 1 ? "1 serving" : `${servings} servings`;
+}
+
+// How much each row calls for, the same whichever units the list is shown in.
+// Lines with no amount are counted, so another "salt" still registers.
+export function shoppingNeeds(
+  sources: ShoppingSource[],
+  edits: ShoppingListEdits,
+): Map<string, string> {
+  const { rows } = buildShoppingList(sources, edits, MeasurementUnit.METRIC);
+  return new Map(
+    rows.map((row) => {
+      const unmeasured = row.parts.filter((part) => !part.quantity).length;
+      return [row.key, `${row.total}|${unmeasured}`];
+    }),
+  );
+}
+
+function partText(part: ShoppingPart): string {
+  const line = [part.quantity, part.name].filter(Boolean).join(" ");
+  const text = part.dishTitle ? `${part.dishTitle}: ${line}` : line;
+  return `${text}${part.isOptional ? " (optional)" : ""}`;
+}
+
+// Where a row's amount comes from. One line straight from the recipe would
+// only repeat the row, unless it says the ingredient is optional.
+export function shoppingPartLines(row: ShoppingRow): string[] {
+  const [first] = row.parts;
+  if (row.parts.length > 1 || first?.dishTitle) return row.parts.map(partText);
+  return first?.isOptional ? ["Optional"] : [];
 }

@@ -1,15 +1,10 @@
 "use client";
 
-import {
-  Combine,
-  Copy,
-  ExternalLink,
-  Printer,
-  Trash2,
-  Undo2,
-} from "lucide-react";
+import { Copy, ExternalLink, Printer } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ShoppingListEditor } from "@/components/lists/shopping-list-editor";
 import { ShoppingListRows } from "@/components/lists/shopping-list-rows";
 import { ShoppingListSkeleton } from "@/components/skeletons/shopping-list-skeleton";
 import { Button } from "@/components/ui/button";
@@ -21,28 +16,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  getMenuShoppingData,
-  saveShoppingListEdits,
-} from "@/lib/server-actions/menu-shopping-actions";
+import { useShoppingEdits } from "@/hooks/use-shopping-edits";
+import { getMenuShoppingData } from "@/lib/server-actions/menu-shopping-actions";
 import { ButtonVariant, type MeasurementUnit } from "@/lib/types";
 import type { MenuDetail } from "@/lib/types/menu-types";
-import type {
-  ShoppingData,
-  ShoppingListEdits,
-} from "@/lib/types/shopping-list-types";
+import type { ShoppingData } from "@/lib/types/shopping-list-types";
+import { copyText } from "@/lib/utils/copy-text";
 import {
   defaultShoppingPdfChoices,
   menuPdfUrl,
 } from "@/lib/utils/menu-pdf-url";
-import {
-  buildShoppingList,
-  combineShoppingRows,
-  removeShoppingRows,
-  restoreShoppingRow,
-  separateShoppingRow,
-  shoppingListText,
-} from "@/lib/utils/shopping-list";
+import { buildShoppingList, shoppingListText } from "@/lib/utils/shopping-list";
+import { menuShoppingHref } from "@/lib/utils/shopping-url";
 
 interface MenuShoppingDialogProps {
   menu: MenuDetail;
@@ -51,6 +36,8 @@ interface MenuShoppingDialogProps {
   onOpenChange: (open: boolean) => void;
   onPrint: () => void;
 }
+
+const NO_SELECTION: string[] = [];
 
 export function MenuShoppingDialog({
   menu,
@@ -61,9 +48,8 @@ export function MenuShoppingDialog({
 }: MenuShoppingDialogProps) {
   const [data, setData] = useState<ShoppingData | null>(null);
   const [failed, setFailed] = useState(false);
-  const [edits, setEdits] = useState<ShoppingListEdits>(menu.shoppingEdits);
-  const [selected, setSelected] = useState<string[]>([]);
-  const editable = menu.isOwner;
+  const [editing, setEditing] = useState(false);
+  const { edits, apply } = useShoppingEdits(menu.id, menu.shoppingEdits);
 
   const load = useCallback(() => {
     setFailed(false);
@@ -84,44 +70,20 @@ export function MenuShoppingDialog({
     [data, edits, system],
   );
 
-  const apply = (next: ShoppingListEdits) => {
-    const previous = edits;
-    setEdits(next);
-    setSelected([]);
-    saveShoppingListEdits(menu.id, next)
-      .then((result) => {
-        if (result.success) return;
-        toast.error(result.error);
-        setEdits(previous);
-      })
-      .catch(() => {
-        toast.error("That change didn't save");
-        setEdits(previous);
-      });
-  };
-
-  const toggle = (key: string) =>
-    setSelected((current) =>
-      current.includes(key)
-        ? current.filter((value) => value !== key)
-        : [...current, key],
-    );
-
-  const copy = () => {
+  const copy = async () => {
     if (!list) return;
-    navigator.clipboard
-      .writeText(shoppingListText(menu.title, list))
-      .then(() => toast.success("Shopping list copied"))
-      .catch(() => toast.error("Couldn't copy the list"));
+    if (await copyText(shoppingListText(menu.title, list))) {
+      toast.success("Shopping list copied");
+    } else {
+      toast.error("Couldn't copy the list. Print or download it instead.");
+    }
   };
-
-  const firstLabel = list?.rows.find((row) => row.key === selected[0])?.label;
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) setSelected([]);
+        if (!next) setEditing(false);
         onOpenChange(next);
       }}
     >
@@ -129,42 +91,24 @@ export function MenuShoppingDialog({
         <DialogHeader>
           <DialogTitle>Shopping list</DialogTitle>
           <DialogDescription>
-            {editable
-              ? "Everything the menu's recipes call for, added up for each dish's servings. Tick rows to combine ones that are the same thing, or remove what you already have."
-              : "Everything the menu's recipes call for, added up for each dish's servings."}
+            Everything the menu's recipes call for, added up for each dish's
+            servings.
           </DialogDescription>
         </DialogHeader>
 
-        {editable && selected.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-control bg-muted p-2">
-            <span className="px-2 text-meta font-semibold">
-              {selected.length} selected
-            </span>
+        <div className="flex flex-wrap gap-2">
+          <Button variant={ButtonVariant.OUTLINE} asChild>
+            <Link href={menuShoppingHref(menu.slug)}>Tick off as you shop</Link>
+          </Button>
+          {menu.isOwner && (
             <Button
-              size="sm"
-              disabled={selected.length < 2}
-              onClick={() => apply(combineShoppingRows(edits, selected))}
+              variant={ButtonVariant.OUTLINE}
+              onClick={() => setEditing((current) => !current)}
             >
-              <Combine className="size-4" />
-              {selected.length < 2 ? "Combine" : `Combine into ${firstLabel}`}
+              {editing ? "Done editing" : "Edit list"}
             </Button>
-            <Button
-              size="sm"
-              variant={ButtonVariant.SECONDARY}
-              onClick={() => apply(removeShoppingRows(edits, selected))}
-            >
-              <Trash2 className="size-4" />
-              Remove
-            </Button>
-            <Button
-              size="sm"
-              variant={ButtonVariant.GHOST}
-              onClick={() => setSelected([])}
-            >
-              Clear
-            </Button>
-          </div>
-        )}
+          )}
+        </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
           {failed ? (
@@ -184,42 +128,24 @@ export function MenuShoppingDialog({
             </p>
           ) : (
             <div className="space-y-6">
-              <ShoppingListRows
-                rows={list.rows}
-                selected={selected}
-                editable={editable}
-                onToggle={toggle}
-                onSeparate={(key) => apply(separateShoppingRow(edits, key))}
-              />
-              {list.removed.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-meta font-semibold text-muted-foreground">
-                    Not on the list
-                  </p>
-                  <ul className="flex flex-wrap gap-2">
-                    {list.removed.map((row) => (
-                      <li key={row.key}>
-                        {editable ? (
-                          <Button
-                            size="sm"
-                            variant={ButtonVariant.OUTLINE}
-                            onClick={() =>
-                              apply(restoreShoppingRow(edits, row.key))
-                            }
-                            aria-label={`Put ${row.label} back`}
-                          >
-                            <Undo2 className="size-4" />
-                            {row.label}
-                          </Button>
-                        ) : (
-                          <span className="rounded-full bg-muted px-3 py-1 text-meta">
-                            {row.label}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+              {editing ? (
+                <ShoppingListEditor list={list} edits={edits} onApply={apply} />
+              ) : (
+                <>
+                  <ShoppingListRows
+                    rows={list.rows}
+                    selected={NO_SELECTION}
+                    editable={false}
+                    onToggle={() => null}
+                    onSeparate={() => null}
+                  />
+                  {list.removed.length > 0 && (
+                    <p className="text-meta text-muted-foreground">
+                      Not on the list:{" "}
+                      {list.removed.map((row) => row.label).join(", ")}
+                    </p>
+                  )}
+                </>
               )}
               {data.uncounted.length > 0 && (
                 <p className="text-meta text-muted-foreground">

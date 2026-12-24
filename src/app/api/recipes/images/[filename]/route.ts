@@ -1,11 +1,13 @@
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { type NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth/auth";
 import {
   getRecipeImagePath,
   type ImageSize,
   STORAGE_CONFIG,
 } from "@/lib/file-storage";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
+import { canViewImage } from "@/lib/search/media-visibility";
 
 const logger = createOperationLogger("image-api");
 
@@ -34,8 +36,19 @@ export async function GET(
       );
     }
 
-    // Get file path
-    const filePath = getRecipeImagePath(filename, validSize);
+    const session = await auth.api.getSession({ headers: request.headers });
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!(await canViewImage(filename, session.user.id))) {
+      return NextResponse.json({ error: "Image not found" }, { status: 404 });
+    }
+
+    // Older photos may be missing a size, so the original stands in
+    const sizedPath = getRecipeImagePath(filename, validSize);
+    const filePath = existsSync(sizedPath)
+      ? sizedPath
+      : getRecipeImagePath(filename);
 
     // Check if file exists
     if (!existsSync(filePath)) {
@@ -76,7 +89,7 @@ export async function GET(
     }
 
     // Set caching headers for recipe images (cache for 1 year since filenames are unique)
-    headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    headers.set("Cache-Control", "private, max-age=31536000, immutable");
     headers.set("Content-Length", stats.size.toString());
 
     // Add security headers

@@ -267,6 +267,20 @@
       "when": 1796521271587,
       "tag": "0037_menu_shopping_edits",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1797981274386,
+      "tag": "0038_journal_cook_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1797982543577,
+      "tag": "0039_recipe_note_pins",
+      "breakpoints": true
     }
   ]
 }

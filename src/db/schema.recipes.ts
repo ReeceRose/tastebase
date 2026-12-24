@@ -1,12 +1,15 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  type AnySQLiteColumn,
   index,
   integer,
   primaryKey,
   sqliteTable,
   text,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import { users } from "@/db/schema.base";
+import { journalEntries } from "@/db/schema.journal";
 import { RecipeDifficulty, RecipeSwatch } from "@/lib/types";
 import type { RecipeNutrition } from "@/lib/types/nutrition-types";
 import { TemplateCategory } from "@/lib/types/template-types";
@@ -197,6 +200,7 @@ export const recipeImages = sqliteTable(
   (table) => [
     index("recipe_images_recipe_id_idx").on(table.recipeId),
     index("recipe_images_is_hero_idx").on(table.isHero),
+    index("recipe_images_filename_idx").on(table.filename),
   ],
 );
 
@@ -231,7 +235,10 @@ export const recipeVideos = sqliteTable(
       .default(sql`(unixepoch())`)
       .notNull(),
   },
-  (table) => [index("recipe_videos_recipe_id_idx").on(table.recipeId)],
+  (table) => [
+    index("recipe_videos_recipe_id_idx").on(table.recipeId),
+    index("recipe_videos_filename_idx").on(table.filename),
+  ],
 );
 
 export const userSearchHistory = sqliteTable(
@@ -271,6 +278,10 @@ export const recipeNotes = sqliteTable(
     isPrivate: integer("is_private", { mode: "boolean" })
       .default(true)
       .notNull(),
+    // The recipe's owner can pin one shared note under the recipe's title
+    isPinned: integer("is_pinned", { mode: "boolean" })
+      .default(false)
+      .notNull(),
     createdAt: integer("created_at", { mode: "timestamp" })
       .default(sql`(unixepoch())`)
       .notNull(),
@@ -303,7 +314,7 @@ export const recipeFavorites = sqliteTable(
   (table) => [
     index("recipe_favorites_recipe_id_idx").on(table.recipeId),
     index("recipe_favorites_user_id_idx").on(table.userId),
-    index("recipe_favorites_unique_idx").on(table.recipeId, table.userId),
+    uniqueIndex("recipe_favorites_unique_idx").on(table.recipeId, table.userId),
   ],
 );
 
@@ -343,8 +354,15 @@ export const recipeCooks = sqliteTable(
     cookedAt: integer("cooked_at", { mode: "timestamp" })
       .default(sql`(unixepoch())`)
       .notNull(),
+    // Set when a journal entry counted this cook, so changing or deleting the
+    // entry corrects it. Null for cook mode, and for entries saved before this.
+    journalEntryId: text("journal_entry_id").references(
+      (): AnySQLiteColumn => journalEntries.id,
+      { onDelete: "cascade" },
+    ),
   },
   (table) => [
+    index("recipe_cooks_journal_entry_id_idx").on(table.journalEntryId),
     index("recipe_cooks_recipe_id_idx").on(table.recipeId),
     index("recipe_cooks_user_id_idx").on(table.userId),
     index("recipe_cooks_cooked_at_idx").on(table.cookedAt),
@@ -438,6 +456,10 @@ export const recipeCollectionItems = sqliteTable(
     index("recipe_collection_items_collection_id_idx").on(table.collectionId),
     index("recipe_collection_items_recipe_id_idx").on(table.recipeId),
     index("recipe_collection_items_sort_order_idx").on(table.sortOrder),
+    uniqueIndex("recipe_collection_items_unique_idx").on(
+      table.collectionId,
+      table.recipeId,
+    ),
   ],
 );
 

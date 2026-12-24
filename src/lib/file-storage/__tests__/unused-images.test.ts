@@ -10,10 +10,10 @@ const DAY = 24 * 60 * 60 * 1000;
 describe("findUnusedImages", () => {
   it("only picks old originals that no recipe uses", () => {
     const files = [
-      { filename: "used.jpg", modifiedAt: NOW - 3 * DAY },
-      { filename: "abandoned.jpg", modifiedAt: NOW - 3 * DAY },
-      { filename: "abandoned_thumbnail.jpg", modifiedAt: NOW - 3 * DAY },
-      { filename: "still-editing.jpg", modifiedAt: NOW - 60 * 1000 },
+      { filename: "used.jpg", modifiedAt: NOW - 8 * DAY },
+      { filename: "abandoned.jpg", modifiedAt: NOW - 8 * DAY },
+      { filename: "abandoned_thumbnail.jpg", modifiedAt: NOW - 8 * DAY },
+      { filename: "still-editing.jpg", modifiedAt: NOW - 6 * DAY },
     ];
 
     expect(findUnusedImages(files, new Set(["used.jpg"]), NOW)).toEqual([

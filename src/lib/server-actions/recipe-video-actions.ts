@@ -8,7 +8,10 @@ import { db } from "@/db";
 import { recipes, recipeVideos } from "@/db/schema.recipes";
 import { auth } from "@/lib/auth/auth";
 import {
-  deleteRecipeVideo,
+  deleteUnreferencedVideos,
+  videosInUse,
+} from "@/lib/file-storage/media-files";
+import {
   getRecipeVideoPath,
   videoMimeTypeFor,
 } from "@/lib/file-storage/videos";
@@ -64,9 +67,28 @@ export async function attachVideosToRecipe(
       return { success: false, error: "Authentication required" };
     }
 
-    const { recipeId, videos } = attachRecipeVideosSchema.parse(rawData);
+    const { recipeId, videos: requested } =
+      attachRecipeVideosSchema.parse(rawData);
     if (!(await ownedRecipeId(recipeId, userId))) {
       return { success: false, error: "Recipe not found" };
+    }
+
+    // A retry after a dropped connection may ask for videos already attached
+    const attached = await db
+      .select()
+      .from(recipeVideos)
+      .where(eq(recipeVideos.recipeId, recipeId));
+    const attachedNames = new Set(attached.map((video) => video.filename));
+    const videos = requested.filter(
+      (video) => !attachedNames.has(video.filename),
+    );
+    if (videos.length === 0) return { success: true, data: attached };
+    const filenames = videos.map((video) => video.filename);
+    if (
+      new Set(filenames).size !== filenames.length ||
+      (await videosInUse(filenames)).size > 0
+    ) {
+      return { success: false, error: "One of those videos is already used" };
     }
 
     const present = await Promise.all(
@@ -181,7 +203,9 @@ export async function deleteRecipeVideoAction(
     }
 
     await db.delete(recipeVideos).where(eq(recipeVideos.id, videoId));
-    if (existing.filename) await deleteRecipeVideo(existing.filename);
+    if (existing.filename) {
+      await deleteUnreferencedVideos([existing.filename]);
+    }
     logger.info({ videoId, userId }, "Recipe video deleted");
     return { success: true, data: null };
   } catch (error) {

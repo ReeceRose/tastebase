@@ -1,6 +1,7 @@
 "use client";
 
 import { Copy, ExternalLink, Printer } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ShoppingListRows } from "@/components/lists/shopping-list-rows";
@@ -17,6 +18,7 @@ import {
 import { getRecipeShoppingData } from "@/lib/server-actions/recipe-shopping-actions";
 import { ButtonVariant, type MeasurementUnit } from "@/lib/types";
 import type { ShoppingData } from "@/lib/types/shopping-list-types";
+import { copyText } from "@/lib/utils/copy-text";
 import {
   buildShoppingList,
   EMPTY_SHOPPING_EDITS,
@@ -35,6 +37,7 @@ interface RecipeShoppingDialogProps {
   servings: number | null;
   factor: number;
   system: MeasurementUnit;
+  shoppingHref: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPrint: () => void;
@@ -48,6 +51,7 @@ export function RecipeShoppingDialog({
   servings,
   factor,
   system,
+  shoppingHref,
   open,
   onOpenChange,
   onPrint,
@@ -81,12 +85,13 @@ export function RecipeShoppingDialog({
     [data, factor, system],
   );
 
-  const copy = () => {
+  const copy = async () => {
     if (!list) return;
-    navigator.clipboard
-      .writeText(shoppingListText(title, list))
-      .then(() => toast.success("Shopping list copied"))
-      .catch(() => toast.error("Couldn't copy the list"));
+    if (await copyText(shoppingListText(title, list))) {
+      toast.success("Shopping list copied");
+    } else {
+      toast.error("Couldn't copy the list. Print or download it instead.");
+    }
   };
 
   const subtitle = recipeShoppingSubtitle(servings);
@@ -102,6 +107,12 @@ export function RecipeShoppingDialog({
             to are added in, and the same ingredient is added up.
           </DialogDescription>
         </DialogHeader>
+
+        <div>
+          <Button variant={ButtonVariant.OUTLINE} asChild>
+            <Link href={shoppingHref}>Tick off as you shop</Link>
+          </Button>
+        </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
           {failed ? (

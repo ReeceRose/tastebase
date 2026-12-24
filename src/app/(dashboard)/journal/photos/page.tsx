@@ -7,13 +7,20 @@ import { Suspense } from "react";
 import { JournalPhotoWall } from "@/components/lists/journal-photo-wall";
 import { JournalPhotoWallSkeleton } from "@/components/skeletons/journal-skeletons";
 import { auth } from "@/lib/auth/auth";
+import { parseJournalPage } from "@/lib/utils/journal";
 
 export const metadata: Metadata = {
   title: "Photo wall | Tastebase",
   description: "Every photo from your journal",
 };
 
-export default async function JournalPhotosPage() {
+interface JournalPhotosPageProps {
+  searchParams: Promise<{ page?: string | string[] }>;
+}
+
+export default async function JournalPhotosPage({
+  searchParams,
+}: JournalPhotosPageProps) {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -21,6 +28,9 @@ export default async function JournalPhotosPage() {
   if (!session) {
     redirect("/auth/sign-in");
   }
+
+  const { page: rawPage } = await searchParams;
+  const page = parseJournalPage(typeof rawPage === "string" ? rawPage : null);
 
   return (
     <div className="space-y-6">
@@ -35,7 +45,7 @@ export default async function JournalPhotosPage() {
         Photo wall
       </h1>
       <Suspense fallback={<JournalPhotoWallSkeleton />}>
-        <JournalPhotoWall />
+        <JournalPhotoWall page={page} />
       </Suspense>
     </div>
   );

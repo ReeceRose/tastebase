@@ -2,9 +2,11 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { RecipeRowList } from "@/components/lists/recipe-row-list";
 import { RecipeTileGrid } from "@/components/lists/recipe-tile-grid";
+import { ShowMoreLink } from "@/components/navigation/show-more-link";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { getLibraryPage } from "@/lib/server-actions/library-actions";
+import { LoadError } from "@/components/ui/load-error";
+import { loadLibraryPage } from "@/lib/search/library-page";
 import { ButtonVariant, LibraryScope, ViewMode } from "@/lib/types";
 import type { LibraryFilters } from "@/lib/types/recipe-types";
 import {
@@ -18,18 +20,15 @@ interface RecipeLibraryResultsProps {
   currentUserId: string;
 }
 
-function countLabel(total: number, filtered: boolean): string {
-  const noun = total === 1 ? "recipe" : "recipes";
-  return filtered ? `${total} ${noun} match` : `${total} ${noun}`;
-}
-
 export async function RecipeLibraryResults({
   filters,
   basePath,
   currentUserId,
 }: RecipeLibraryResultsProps) {
-  const result = await getLibraryPage(filters);
+  const result = await loadLibraryPage(filters);
   const filtered = hasActiveFilters(filters);
+
+  if (result.error) return <LoadError message={result.error} />;
 
   if (result.recipes.length === 0) {
     if (filtered) {
@@ -94,10 +93,6 @@ export async function RecipeLibraryResults({
 
   return (
     <section aria-label="Recipes" className="space-y-4">
-      <p className="text-meta text-muted-foreground" aria-live="polite">
-        {countLabel(result.total, filtered)}
-      </p>
-
       {filters.view === ViewMode.LIST ? (
         <div className="rounded-tile bg-card p-3 sm:p-4">
           <RecipeRowList
@@ -113,13 +108,10 @@ export async function RecipeLibraryResults({
       )}
 
       {result.hasMore && (
-        <div className="flex justify-center pt-2">
-          <Button variant={ButtonVariant.OUTLINE} asChild>
-            <Link href={`${basePath}?${nextPage}`} scroll={false}>
-              Show more recipes
-            </Link>
-          </Button>
-        </div>
+        <ShowMoreLink
+          href={`${basePath}?${nextPage}`}
+          label="Show more recipes"
+        />
       )}
     </section>
   );

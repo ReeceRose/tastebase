@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, count, desc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { headers } from "next/headers";
 import { db } from "@/db";
 import { recipes, recipeTagRelations, recipeTags } from "@/db/schema.recipes";
@@ -8,7 +8,7 @@ import { auth } from "@/lib/auth/auth";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
 import { visibleTo } from "@/lib/search/recipe-summaries";
 import { getAuthenticatedUser } from "@/lib/server-actions/base";
-import type { TagTileData } from "@/lib/types/recipe-types";
+import type { TagTilesResult } from "@/lib/types/recipe-types";
 import { isNextRedirectError } from "@/lib/utils";
 import { resolveSwatch } from "@/lib/utils/swatches";
 
@@ -39,12 +39,7 @@ export async function getAllUserTags() {
         eq(recipeTags.id, recipeTagRelations.tagId),
       )
       .innerJoin(recipes, eq(recipeTagRelations.recipeId, recipes.id))
-      .where(
-        and(
-          eq(recipes.isArchived, false),
-          or(eq(recipes.userId, session.user.id), eq(recipes.isPublic, true)),
-        ),
-      )
+      .where(visibleTo(session.user.id))
       .groupBy(recipeTags.id)
       .orderBy(desc(count(recipeTagRelations.recipeId)));
 
@@ -71,7 +66,7 @@ export async function getTagNameById(tagId: string): Promise<string | null> {
 
 const PREVIEW_TITLES = 3;
 
-export async function getTagTiles(): Promise<TagTileData[]> {
+export async function getTagTiles(): Promise<TagTilesResult> {
   try {
     const user = await getAuthenticatedUser();
     const tags = await db
@@ -92,7 +87,7 @@ export async function getTagTiles(): Promise<TagTileData[]> {
       .groupBy(recipeTags.id)
       .orderBy(desc(count(recipeTagRelations.recipeId)), asc(recipeTags.name));
 
-    if (tags.length === 0) return [];
+    if (tags.length === 0) return { tags: [], error: null };
 
     const previews = await db
       .select({ tagId: recipeTagRelations.tagId, title: recipes.title })
@@ -116,7 +111,7 @@ export async function getTagTiles(): Promise<TagTileData[]> {
       titlesByTag.set(preview.tagId, titles);
     }
 
-    return tags.map((tag) => ({
+    const tiles = tags.map((tag) => ({
       id: tag.id,
       name: tag.name,
       category: tag.category,
@@ -124,9 +119,10 @@ export async function getTagTiles(): Promise<TagTileData[]> {
       recipeCount: tag.recipeCount,
       previewTitles: titlesByTag.get(tag.id) ?? [],
     }));
+    return { tags: tiles, error: null };
   } catch (error) {
     if (isNextRedirectError(error)) throw error;
     logError(logger, "Failed to load tag tiles", error);
-    return [];
+    return { tags: [], error: "Your tags didn't load. Try again." };
   }
 }

@@ -5,9 +5,13 @@ import {
   dayToTimestamp,
   formatJournalDay,
   groupJournalByMonth,
+  JOURNAL_MAX_PAGE,
   joinTitles,
   journalEntryHeading,
+  journalPageHref,
+  journalPageLimit,
   parseJournalFilter,
+  parseJournalPage,
   timestampToDay,
 } from "@/lib/utils/journal";
 
@@ -99,5 +103,25 @@ describe("journal headings and filters", () => {
     expect(parseJournalFilter("notes")).toBe(JournalFilter.NOTES);
     expect(parseJournalFilter("nope")).toBe(JournalFilter.ALL);
     expect(parseJournalFilter(null)).toBe(JournalFilter.ALL);
+  });
+
+  it("keeps page numbers sensible", () => {
+    expect(parseJournalPage("3")).toBe(3);
+    for (const value of [null, "", "0", "-2", "1.5", "nope"]) {
+      expect(parseJournalPage(value)).toBe(1);
+    }
+    expect(parseJournalPage("9".repeat(40))).toBe(JOURNAL_MAX_PAGE);
+    expect(journalPageLimit(2.9, 60)).toBe(120);
+    expect(journalPageLimit(Number.NaN, 60)).toBe(60);
+    expect(journalPageLimit(Number.POSITIVE_INFINITY, 1)).toBe(
+      JOURNAL_MAX_PAGE,
+    );
+  });
+
+  it("keeps the filter when showing more", () => {
+    expect(journalPageHref(JournalFilter.ALL, 2)).toBe("/journal?page=2");
+    expect(journalPageHref(JournalFilter.NOTES, 3)).toBe(
+      "/journal?show=notes&page=3",
+    );
   });
 });

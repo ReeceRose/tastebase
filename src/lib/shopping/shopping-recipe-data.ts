@@ -1,12 +1,12 @@
 import { and, asc, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { recipeIngredients, recipes } from "@/db/schema.recipes";
+import { visibleTo } from "@/lib/search/recipe-summaries";
 import type {
   ShoppingIngredientRow,
   ShoppingLinkedRecipe,
   ShoppingRecipeData,
 } from "@/lib/types/shopping-list-types";
-import { recipeIsVisibleTo } from "@/lib/utils/linked-recipes";
 
 // Arancini links to arrabbiata sauce, which could link to a stock: three
 // levels is plenty, and keeps a loop of links from running away
@@ -40,7 +40,7 @@ async function loadVisibleLinked(
   const rows = await db
     .select({ id: recipes.id, title: recipes.title })
     .from(recipes)
-    .where(and(inArray(recipes.id, recipeIds), recipeIsVisibleTo(viewerId)));
+    .where(and(inArray(recipes.id, recipeIds), visibleTo(viewerId)));
   return new Map(rows.map((row) => [row.id, { title: row.title }]));
 }
 

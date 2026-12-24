@@ -13,20 +13,18 @@ const FILTER_CHIPS = [
 export function RecipeLibraryToolbarSkeleton() {
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <Skeleton className="h-12 flex-1" />
-        <div className="flex flex-wrap items-center gap-2">
-          <Skeleton className="h-12 min-w-44 flex-1" />
-          <Skeleton className="h-11 w-36 rounded-full" />
-        </div>
-      </div>
-      <div className="-mx-5 flex items-center gap-2 overflow-hidden px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 sm:pb-0">
+      <Skeleton className="h-12" />
+      <div className="-mx-5 flex items-center gap-2 overflow-hidden px-5 py-1 md:mx-0 md:flex-wrap md:px-0">
         {FILTER_CHIPS.map((chip) => (
           <Skeleton
             key={chip.key}
-            className={cn("h-9 shrink-0 rounded-full", chip.width)}
+            className={cn("h-11 shrink-0 rounded-full md:h-9", chip.width)}
           />
         ))}
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-4 w-24 rounded-full" />
+        <Skeleton className="h-11 w-40 md:w-80" />
       </div>
     </div>
   );
@@ -63,16 +61,13 @@ export function RecipeRowsSkeleton({ count = 5 }: RecipeRowsSkeletonProps) {
 
 interface RecipeLibraryResultsSkeletonProps {
   view: ViewMode;
-  showCount?: boolean;
 }
 
 export function RecipeLibraryResultsSkeleton({
   view,
-  showCount = true,
 }: RecipeLibraryResultsSkeletonProps) {
   return (
     <div className="space-y-4">
-      {showCount && <Skeleton className="h-4 w-24 rounded-full" />}
       {view === ViewMode.LIST ? (
         <div className="rounded-tile bg-card p-3 sm:p-4">
           <RecipeRowsSkeleton />

@@ -142,6 +142,10 @@ docker compose start
 
 If you use host folders, back those folders up directly while the container is stopped.
 
+### Automatic copies before an upgrade
+
+When a new version changes the database, Tastebase first saves a copy to `/app/data/backups` and keeps the newest five. To go back, stop Tastebase, replace `tastebase.db` with the copy and start the version you had before. These copies don't include photos or videos and sit on the same disk, so they don't replace your own backups.
+
 ### Moving from a development install
 
 ```bash
@@ -187,7 +191,7 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }

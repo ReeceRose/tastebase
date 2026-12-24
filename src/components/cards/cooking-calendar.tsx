@@ -1,8 +1,10 @@
 import Image from "next/image";
+import { RecipeImageSize } from "@/lib/types";
 import type { CalendarDay } from "@/lib/types/journal-lookback-types";
 import { cn } from "@/lib/utils";
 import { dayToTimestamp } from "@/lib/utils/journal";
 import { plural } from "@/lib/utils/journal-stats";
+import { recipeImageUrl } from "@/lib/utils/recipe-image-url";
 import { swatchClasses } from "@/lib/utils/swatches";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -43,7 +45,7 @@ function DayContent({ day, today }: DayContentProps) {
       {day.photo && (
         <>
           <Image
-            src={`/api/recipes/images/${day.photo}`}
+            src={recipeImageUrl(day.photo, RecipeImageSize.SMALL)}
             alt=""
             fill
             sizes="160px"

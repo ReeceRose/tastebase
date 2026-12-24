@@ -7,6 +7,7 @@ import { TopRecipesList } from "@/components/lists/top-recipes-list";
 import { JournalYearNav } from "@/components/navigation/journal-year-nav";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
 import { getYearReview } from "@/lib/server-actions/journal-lookback-actions";
 import { ButtonVariant } from "@/lib/types";
 import { yearStatTiles } from "@/lib/utils/journal-stats";
@@ -23,11 +24,7 @@ export async function JournalYearReview({
   const review = await getYearReview(year);
 
   if (!review) {
-    return (
-      <p role="alert" className="text-destructive">
-        This year didn't load. Try again.
-      </p>
-    );
+    return <LoadError message="This year didn't load. Try again." />;
   }
 
   const { totals } = review;

@@ -16,7 +16,7 @@ interface MemberAvatarProps {
   decorative?: boolean;
 }
 
-export function memberInitial(name: string): string {
+function memberInitial(name: string): string {
   const trimmed = name.trim();
   return trimmed ? trimmed[0].toLocaleUpperCase() : "?";
 }

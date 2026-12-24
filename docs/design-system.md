@@ -23,7 +23,7 @@ The redesign has three jobs:
 | Principle | In practice |
 | --- | --- |
 | **Colour is identity, not decoration** | Colour means something: a recipe's swatch, a cook's avatar, a tag. UI chrome stays neutral (paper, ink, leek). |
-| **One loud thing per screen** | The recipe hero on a recipe page, the featured recipe on Home, the tile grid in the library. Everything around it is quiet. |
+| **One loud thing per screen** | The recipe hero on a recipe page, the three dinner picks on Home, the tile grid in the library. Everything around it is quiet. |
 | **People before metadata** | "Priya's recipe" before "Created 2026-10-11". Notes from the house come before source URLs. |
 | **Big type, few words** | Headings carry the page. Remove helper text that repeats the heading. |
 | **Flat and solid** | No drop shadows on surfaces, no gradients. Depth comes from colour blocks and 2px ink outlines. |
@@ -83,7 +83,7 @@ Code: `RecipeSwatch` enum in `src/lib/types/index.ts`, `SWATCHES` map and `swatc
 
 ### 2.3 Member colours
 
-Each person on the instance gets a swatch from `swatchFor(user.id)` for their avatar. An avatar is the person's initial on their swatch. The same person always has the same colour, everywhere: tiles, notes, activity, filters.
+Each person on the instance gets a swatch from `swatchFor(user.id)` for their avatar. An avatar is the person's initial on their swatch. The same person always has the same colour, everywhere: tiles, notes, activity, filters. On a recipe tile the avatar also gets a 2px white or ink ring (`memberRing()`), so it stands out when the person and the recipe share a colour.
 
 ### 2.4 Mapping to ShadCN variables
 
@@ -118,7 +118,7 @@ The `opsz` axis does the work of a second typeface: large sizes get tight, chunk
 | Token | Size / line height | Weight | Tracking | Use |
 | --- | --- | --- | --- | --- |
 | `text-hero` | 72 / 0.92 (mobile 44) | 800 | -0.04em | Recipe title on the recipe page |
-| `text-display` | 56 / 0.95 (mobile 40) | 800 | -0.035em | Home featured recipe |
+| `text-display` | 56 / 0.95 (mobile 40) | 800 | -0.035em | Large display titles |
 | `text-title` | 40 / 1.0 (mobile 32) | 800 | -0.03em | Page titles (Recipes, Tags, Settings) |
 | `text-heading` | 26 / 1.1 | 800 | -0.02em | Section headings (Ingredients, In the house) |
 | `text-tile` | 22 / 1.05 | 800 | -0.02em | Recipe tile titles, panel titles |

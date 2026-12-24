@@ -46,13 +46,13 @@ export async function MenuPage({ slug, system }: MenuPageProps) {
           className={cn("-right-16 -bottom-24 size-[260px]", classes.deep)}
         />
         <div className="relative space-y-3">
-          <p className="text-meta font-semibold opacity-85">
+          <p className="text-meta font-semibold">
             {formatCountdown(menu.eventDate, today)}
           </p>
           <h1 className="text-[34px] leading-none font-extrabold tracking-[-0.03em] wrap-break-word lg:text-display">
             {menu.title}
           </h1>
-          <p className="text-lead opacity-90">{facts.join(" · ")}</p>
+          <p className="text-lead">{facts.join(" · ")}</p>
           <MenuActions menu={menu} system={system} />
         </div>
       </section>

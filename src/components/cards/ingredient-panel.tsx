@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { ServingsStepper } from "@/components/forms/servings-stepper";
 import { RecipeShopping } from "@/components/modals/recipe-shopping";
 import { IngredientList } from "@/components/recipes/ingredient-list";
+import { ScaledNote } from "@/components/recipes/scaled-note";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useIngredientTicks } from "@/hooks/use-ingredient-ticks";
-import { useServingsScale } from "@/hooks/use-servings-scale";
+import { useRecipeView } from "@/hooks/use-recipe-view";
+import { servingsScale } from "@/hooks/use-servings-scale";
 import { MeasurementUnit } from "@/lib/types";
 import type { RecipeIngredient } from "@/lib/types/recipe-types";
 
@@ -32,9 +33,12 @@ export function IngredientPanel({
   servings,
   preferredSystem,
 }: IngredientPanelProps) {
-  const scale = useServingsScale(servings);
+  const { view, update } = useRecipeView();
+  const scale = servingsScale(servings, view.servings, (next) =>
+    update({ servings: next }),
+  );
   const { ticked, toggle, reset } = useIngredientTicks(recipeId);
-  const [system, setSystem] = useState<MeasurementUnit>(preferredSystem);
+  const system = view.units ?? preferredSystem;
 
   return (
     <section
@@ -55,17 +59,10 @@ export function IngredientPanel({
       </div>
 
       <div className="lg:-mx-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:px-1 lg:py-1">
-        {scale.isScaled && (
-          <p
-            role="note"
-            className="mb-4 rounded-control bg-background px-4 py-3 text-meta"
-          >
-            <span className="font-extrabold">
-              Scaled from {scale.original} to {scale.servings} servings.
-            </span>{" "}
-            Amounts are simply multiplied, so check seasoning, pan size and
-            cooking times. Amounts in the method aren't scaled.
-          </p>
+        {scale.isScaled && scale.original && (
+          <div className="mb-4">
+            <ScaledNote original={scale.original} servings={scale.servings} />
+          </div>
         )}
 
         {ingredients.length === 0 ? (
@@ -87,7 +84,12 @@ export function IngredientPanel({
             label="Units"
             options={UNIT_OPTIONS}
             value={system}
-            onValueChange={(value) => setSystem(value as MeasurementUnit)}
+            onValueChange={(value) =>
+              update({
+                units:
+                  value === preferredSystem ? null : (value as MeasurementUnit),
+              })
+            }
             className="h-9"
           />
           {ingredients.length > 0 && (

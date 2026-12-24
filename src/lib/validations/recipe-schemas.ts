@@ -6,6 +6,7 @@ import {
   SortOrder,
 } from "@/lib/types";
 import { RECIPE_CONSTANTS } from "@/lib/utils/recipe-constants";
+import { isStoredImageName } from "@/lib/utils/stored-image-name";
 
 export const slugSchema = z
   .string()
@@ -222,6 +223,8 @@ export const photoTagSchema = z.object({
 export const updateRecipeSchema = createRecipeSchema.partial().extend({
   id: z.string().min(1, "Recipe ID is required"),
   photoTags: z.array(photoTagSchema).optional(),
+  // The updatedAt the editor loaded. Null saves over whatever is there.
+  expectedUpdatedAt: z.date().nullable().optional(),
 });
 
 export const createRecipeNoteSchema = z.object({
@@ -261,7 +264,6 @@ export const recipeSearchSchema = z.object({
   maxTotalTime: z.number().int().min(1).optional(),
   authorId: z.string().optional(),
   recipeIds: z.array(z.string()).optional(),
-  recordHistory: z.boolean().optional(),
   servings: z.number().int().min(1).optional(),
   cuisine: z.array(z.string()).optional(),
   isPublic: z.boolean().optional(),
@@ -307,6 +309,19 @@ export const uploadRecipeImageSchema = z.object({
   stepNumbers: z.array(z.number().int().min(1)).optional(),
 });
 
+const storedImageName = z
+  .string()
+  .refine(isStoredImageName, "That photo isn't valid");
+
+export const attachRecipeImageSchema = uploadRecipeImageSchema.extend({
+  filename: storedImageName,
+  originalName: z.string(),
+  mimeType: z.string().min(1),
+  fileSize: z.number().int().min(0),
+  width: z.number().int().optional(),
+  height: z.number().int().optional(),
+});
+
 export const attachRecipeImagesSchema = z.object({
   recipeId: z.string().min(1, "Recipe ID is required"),
   altText: z
@@ -316,7 +331,7 @@ export const attachRecipeImagesSchema = z.object({
   images: z
     .array(
       z.object({
-        filename: z.string().min(1),
+        filename: storedImageName,
         originalName: z.string(),
         mimeType: z.string().min(1),
         fileSize: z.number().int().min(0),
@@ -360,16 +375,6 @@ export const attachRecipeVideoEmbedsSchema = z.object({
     .min(1),
 });
 
-export const updateRecipeImageSchema = z.object({
-  id: z.string().min(1, "Image ID is required"),
-  altText: z
-    .string()
-    .max(200, "Alt text must be 200 characters or less")
-    .optional(),
-  isHero: z.boolean().optional(),
-  sortOrder: z.number().int().min(0, "Sort order must be positive").optional(),
-});
-
 export type CreateRecipeInput = z.infer<typeof createRecipeSchema>;
 export type UpdateRecipeInput = z.infer<typeof updateRecipeSchema>;
 export type PhotoTagInput = z.infer<typeof photoTagSchema>;
@@ -377,7 +382,7 @@ export type CreateRecipeNoteInput = z.infer<typeof createRecipeNoteSchema>;
 export type UpdateRecipeNoteInput = z.infer<typeof updateRecipeNoteSchema>;
 export type RecipeSearchParams = z.infer<typeof recipeSearchSchema>;
 export type UploadRecipeImageInput = z.infer<typeof uploadRecipeImageSchema>;
-export type UpdateRecipeImageInput = z.infer<typeof updateRecipeImageSchema>;
+export type AttachRecipeImageInput = z.input<typeof attachRecipeImageSchema>;
 export type AttachRecipeImagesInput = z.infer<typeof attachRecipeImagesSchema>;
 export type AttachRecipeVideosInput = z.infer<typeof attachRecipeVideosSchema>;
 export type AttachRecipeVideoEmbedsInput = z.infer<

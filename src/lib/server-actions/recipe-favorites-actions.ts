@@ -1,12 +1,13 @@
 "use server";
 
-import { and, eq, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { headers } from "next/headers";
 import { db } from "@/db";
 import { recipeFavorites, recipes } from "@/db/schema.recipes";
 import { auth } from "@/lib/auth/auth";
 import { createOperationLogger, logError } from "@/lib/logging/logger";
+import { visibleTo } from "@/lib/search/recipe-summaries";
 
 const logger = createOperationLogger("recipe-favorites-actions");
 
@@ -27,15 +28,7 @@ async function addToFavorites(recipeId: string) {
         isPublic: recipes.isPublic,
       })
       .from(recipes)
-      .where(
-        and(
-          eq(recipes.id, recipeId),
-          or(
-            eq(recipes.isPublic, true), // Public recipes from anyone
-            eq(recipes.userId, session.user.id), // User's own recipes
-          ),
-        ),
-      )
+      .where(and(eq(recipes.id, recipeId), visibleTo(session.user.id)))
       .limit(1);
 
     if (!recipeExists.length) {
@@ -58,12 +51,15 @@ async function addToFavorites(recipeId: string) {
       return { success: true };
     }
 
-    await db.insert(recipeFavorites).values({
-      id: nanoid(),
-      recipeId,
-      userId: session.user.id,
-      favoritedAt: new Date(),
-    });
+    await db
+      .insert(recipeFavorites)
+      .values({
+        id: nanoid(),
+        recipeId,
+        userId: session.user.id,
+        favoritedAt: new Date(),
+      })
+      .onConflictDoNothing();
 
     logger.info(
       {
@@ -140,11 +136,7 @@ export async function getUserFavoriteRecipes(userId?: string) {
       .where(
         and(
           eq(recipeFavorites.userId, targetUserId),
-          // Only show favorites that are still accessible (public or user's own)
-          or(
-            eq(recipes.isPublic, true), // Public recipes from anyone
-            eq(recipes.userId, session.user.id), // User's own recipes
-          ),
+          visibleTo(session.user.id),
         ),
       )
       .orderBy(recipeFavorites.favoritedAt);
