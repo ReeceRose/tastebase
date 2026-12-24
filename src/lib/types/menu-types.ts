@@ -21,6 +21,20 @@ export interface MenuSummary {
   ownerName: string;
 }
 
+// A menu found by the search bar
+export interface MenuSearchMatch {
+  id: string;
+  slug: string;
+  title: string;
+  eventDate: string;
+  swatch: RecipeSwatch;
+  ownerId: string;
+  ownerName: string;
+  titleMatch: boolean;
+  // The dish that matched, when the menu's own name didn't
+  matchedDish: string | null;
+}
+
 // An upcoming menu a recipe can join from its own page
 export interface RecipeMenuOption {
   id: string;

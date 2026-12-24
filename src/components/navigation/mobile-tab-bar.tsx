@@ -1,22 +1,27 @@
 "use client";
 
-import { Plus, Settings } from "lucide-react";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { MobileBrowseSheet } from "@/components/navigation/mobile-browse-sheet";
 import {
   isNavItemActive,
-  MOBILE_NAV,
+  MOBILE_TABS,
   type NavItem,
 } from "@/components/navigation/nav-items";
+import type { NavCounts } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const tabClass =
   "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring rounded-xl";
 
-export function MobileTabBar() {
+interface MobileTabBarProps {
+  counts: Promise<NavCounts>;
+}
+
+export function MobileTabBar({ counts }: MobileTabBarProps) {
   const pathname = usePathname();
-  const [home, recipes, lists, journal] = MOBILE_NAV;
-  const settingsActive = pathname.startsWith("/settings");
+  const [home, recipes, journal] = MOBILE_TABS;
 
   const renderTab = (item: NavItem) => {
     const active = isNavItemActive(item, pathname);
@@ -55,22 +60,8 @@ export function MobileTabBar() {
         </span>
         Add
       </Link>
-      {renderTab(lists)}
       {renderTab(journal)}
-      <Link
-        href="/settings"
-        aria-current={settingsActive ? "page" : undefined}
-        className={cn(
-          tabClass,
-          settingsActive ? "text-foreground" : "text-muted-foreground",
-        )}
-      >
-        <Settings
-          className="size-[22px]"
-          strokeWidth={settingsActive ? 2.5 : 2}
-        />
-        Settings
-      </Link>
+      <MobileBrowseSheet counts={counts} triggerClassName={tabClass} />
     </nav>
   );
 }

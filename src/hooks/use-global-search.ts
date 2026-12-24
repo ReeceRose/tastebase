@@ -10,10 +10,15 @@ import {
   getSearchHistory,
   recordSearchQuery,
 } from "@/lib/server-actions/search-history-actions";
+import type { MenuSearchMatch } from "@/lib/types/menu-types";
 import type { RecipeSummary } from "@/lib/types/recipe-types";
 
 export function recipeHref(recipe: RecipeSummary) {
   return `/recipes/${recipe.slug}`;
+}
+
+export function menuHref(menu: MenuSearchMatch) {
+  return `/menus/${menu.slug}`;
 }
 
 interface UseGlobalSearchProps {
@@ -24,10 +29,12 @@ export function useGlobalSearch({ isOpen }: UseGlobalSearchProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<RecipeSummary[]>([]);
+  const [menus, setMenus] = useState<MenuSearchMatch[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [lastCompletedQuery, setLastCompletedQuery] = useState<string | null>(
     null,
   );
@@ -54,6 +61,8 @@ export function useGlobalSearch({ isOpen }: UseGlobalSearchProps) {
 
     if (!searchFor) {
       setResults([]);
+      setMenus([]);
+      setError(null);
       setTotal(0);
       setIsSearching(false);
       setLastCompletedQuery(null);
@@ -65,13 +74,17 @@ export function useGlobalSearch({ isOpen }: UseGlobalSearchProps) {
       .then((result) => {
         if (latestRequest.current !== requestId) return;
         setResults(result.recipes);
+        setMenus(result.menus);
+        setError(result.error);
         setTotal(result.total);
-        setSelectedIndex(0);
+        setSelectedKey(null);
         setLastCompletedQuery(searchFor);
       })
       .catch(() => {
         if (latestRequest.current !== requestId) return;
         setResults([]);
+        setMenus([]);
+        setError("Search didn't load. Try again.");
         setTotal(0);
         setLastCompletedQuery(searchFor);
       })
@@ -84,8 +97,10 @@ export function useGlobalSearch({ isOpen }: UseGlobalSearchProps) {
     if (isOpen) return;
     setQuery("");
     setResults([]);
+    setMenus([]);
+    setError(null);
     setTotal(0);
-    setSelectedIndex(0);
+    setSelectedKey(null);
     setIsSearching(false);
     setLastCompletedQuery(null);
   }, [isOpen]);
@@ -100,17 +115,17 @@ export function useGlobalSearch({ isOpen }: UseGlobalSearchProps) {
   }, []);
 
   const remember = useCallback(() => {
-    if (trimmed) void recordSearchQuery(trimmed, total);
-  }, [trimmed, total]);
+    if (trimmed) void recordSearchQuery(trimmed, total + menus.length);
+  }, [trimmed, total, menus.length]);
 
   const viewAllHref = trimmed
     ? `/recipes?q=${encodeURIComponent(trimmed)}`
     : "/recipes";
 
-  const openRecipe = useCallback(
-    (recipe: RecipeSummary) => {
+  const openResult = useCallback(
+    (href: string) => {
       remember();
-      router.push(recipeHref(recipe));
+      router.push(href);
     },
     [remember, router],
   );
@@ -124,12 +139,15 @@ export function useGlobalSearch({ isOpen }: UseGlobalSearchProps) {
     query,
     setQuery,
     results,
+    menus,
+    error,
+    completedQuery: lastCompletedQuery,
     total,
     recentSearches,
     clearRecentSearches,
-    selectedIndex,
-    setSelectedIndex,
-    openRecipe,
+    selectedKey,
+    setSelectedKey,
+    openResult,
     viewAll,
     viewAllHref,
     remember,

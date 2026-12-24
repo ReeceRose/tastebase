@@ -39,7 +39,7 @@ export function AppTopbar({ user, onOpenSearch }: AppTopbarProps) {
             wide && "lg:not-sr-only lg:flex-1 lg:text-left",
           )}
         >
-          Search recipes, ingredients or tags
+          Search recipes, menus or ingredients
         </span>
         {wide && <Kbd className="hidden lg:inline-flex">⌘ K</Kbd>}
       </button>

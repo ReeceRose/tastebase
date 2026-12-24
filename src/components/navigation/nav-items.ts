@@ -6,6 +6,7 @@ import {
   LayoutList,
   type LucideIcon,
   NotebookText,
+  Settings,
   Tags,
   UtensilsCrossed,
 } from "lucide-react";
@@ -46,18 +47,35 @@ export const PRIMARY_NAV: NavItem[] = [
   { title: "Tags", href: "/recipes/tags", icon: Tags },
 ];
 
-export const MOBILE_NAV: NavItem[] = [
-  PRIMARY_NAV[0],
-  PRIMARY_NAV[1],
-  { ...PRIMARY_NAV[3], matchPrefixes: ["/recipes/favourites"] },
-  PRIMARY_NAV[5],
-];
+export const SETTINGS_NAV: NavItem = {
+  title: "Settings",
+  href: "/settings",
+  icon: Settings,
+};
+
+export const BROWSE_NAV: NavItem[] = [...PRIMARY_NAV, SETTINGS_NAV];
+
+const MOBILE_TAB_PATHS = new Set(["/", "/recipes", "/journal"]);
+
+export const MOBILE_TABS: NavItem[] = PRIMARY_NAV.filter((item) =>
+  MOBILE_TAB_PATHS.has(item.href),
+);
 
 export const QUICK_PICKS: QuickPick[] = [
   { title: "Under 30 minutes", href: "/recipes?maxTime=30" },
   { title: "Top rated", href: "/recipes?sort=averageRating" },
   { title: "Easy wins", href: "/recipes?difficulty=easy" },
 ];
+
+// Pages whose name starts with what was typed. Two letters or fewer match too
+// much to be useful.
+export function findPages(query: string): NavItem[] {
+  const typed = query.trim().toLowerCase();
+  if (typed.length < 3) return [];
+  return BROWSE_NAV.filter((item) =>
+    item.title.toLowerCase().startsWith(typed),
+  );
+}
 
 // Pages with a search field of their own.
 export function isLibraryPath(pathname: string): boolean {

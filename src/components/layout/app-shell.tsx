@@ -55,7 +55,7 @@ export function AppShell({
               {children}
             </main>
           </div>
-          <MobileTabBar />
+          <MobileTabBar counts={counts} />
           <GlobalSearchModal
             isOpen={searchOpen}
             onClose={() => setSearchOpen(false)}

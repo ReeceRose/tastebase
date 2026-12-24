@@ -14,7 +14,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useId, useRef } from "react";
-import { QUICK_PICKS } from "@/components/navigation/nav-items";
+import {
+  buildSearchGroups,
+  GlobalSearchResults,
+} from "@/components/lists/global-search-results";
+import { findPages, QUICK_PICKS } from "@/components/navigation/nav-items";
 import { Chip } from "@/components/ui/chip";
 import {
   Dialog,
@@ -23,13 +27,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
-import { MemberAvatar } from "@/components/ui/member-avatar";
-import { recipeHref, useGlobalSearch } from "@/hooks/use-global-search";
-import { AvatarSize } from "@/lib/types";
-import type { RecipeSummary } from "@/lib/types/recipe-types";
+import { LoadError } from "@/components/ui/load-error";
+import { useGlobalSearch } from "@/hooks/use-global-search";
 import { cn } from "@/lib/utils";
-import { swatchClasses } from "@/lib/utils/swatches";
-import { formatTotalTime } from "@/lib/utils/time-formatting";
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
@@ -58,11 +58,18 @@ export function GlobalSearchModal({
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const search = useGlobalSearch({ isOpen });
-  const yours = search.results.filter((recipe) => recipe.author.id === userId);
-  const fromHouse = search.results.filter(
-    (recipe) => recipe.author.id !== userId,
+  const groups = buildSearchGroups({
+    recipes: search.results,
+    menus: search.menus,
+    pages: findPages(search.completedQuery ?? ""),
+    userId,
+  });
+  const ordered = groups.flatMap((group) => group.rows);
+  const selectedIndex = Math.max(
+    ordered.findIndex((row) => row.key === search.selectedKey),
+    0,
   );
-  const ordered = [...yours, ...fromHouse];
+  const selected = ordered[selectedIndex] ?? null;
 
   const closeOnPlainClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -76,9 +83,9 @@ export function GlobalSearchModal({
     closeOnPlainClick(event);
   };
 
-  const open = (recipe: RecipeSummary) => {
+  const open = (href: string) => {
     onClose();
-    search.openRecipe(recipe);
+    search.openResult(href);
   };
 
   const clearRecent = async () => {
@@ -89,71 +96,25 @@ export function GlobalSearchModal({
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" && ordered.length > 0) {
       event.preventDefault();
-      search.setSelectedIndex(
-        Math.min(search.selectedIndex + 1, ordered.length - 1),
+      search.setSelectedKey(
+        ordered[Math.min(selectedIndex + 1, ordered.length - 1)].key,
       );
     }
     if (event.key === "ArrowUp" && ordered.length > 0) {
       event.preventDefault();
-      search.setSelectedIndex(Math.max(search.selectedIndex - 1, 0));
+      search.setSelectedKey(ordered[Math.max(selectedIndex - 1, 0)].key);
     }
     if (event.key === "Enter") {
       event.preventDefault();
-      if (event.metaKey || event.ctrlKey || ordered.length === 0) {
+      if (event.metaKey || event.ctrlKey || !selected) {
         if (search.hasQuery) {
           onClose();
           search.viewAll();
         }
         return;
       }
-      open(ordered[search.selectedIndex] ?? ordered[0]);
+      open(selected.href);
     }
-  };
-
-  const renderRecipe = (recipe: RecipeSummary) => {
-    const index = ordered.indexOf(recipe);
-    const selected = index === search.selectedIndex;
-    const time = formatTotalTime(recipe.totalMinutes);
-    return (
-      <li key={recipe.id}>
-        <Link
-          href={recipeHref(recipe)}
-          onMouseEnter={() => search.setSelectedIndex(index)}
-          onClick={followLink}
-          aria-current={selected ? "true" : undefined}
-          className={cn(rowClass, selected ? "bg-muted" : "hover:bg-muted/60")}
-        >
-          <span
-            aria-hidden
-            className={cn(
-              "size-3.5 shrink-0 rounded-full",
-              swatchClasses(recipe.swatch).bg,
-            )}
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-extrabold">
-              {recipe.title}
-            </span>
-            <span className="block truncate text-meta font-normal text-muted-foreground">
-              {[
-                recipe.source,
-                recipe.cuisine,
-                time,
-                recipe.isPublic ? null : "Only you",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-          </span>
-          <MemberAvatar
-            userId={recipe.author.id}
-            name={recipe.author.name}
-            size={AvatarSize.SM}
-            decorative
-          />
-        </Link>
-      </li>
-    );
   };
 
   return (
@@ -162,16 +123,16 @@ export function GlobalSearchModal({
         showCloseButton={false}
         className="top-[12vh] max-w-[640px] translate-y-0 gap-0 overflow-hidden p-0"
       >
-        <DialogTitle className="sr-only">Search recipes</DialogTitle>
+        <DialogTitle className="sr-only">Search</DialogTitle>
         <DialogDescription className="sr-only">
-          Search names, ingredients, steps and notes across the house's recipes.
+          Search the house's recipes and menus, or jump to a page.
         </DialogDescription>
 
         <div className="p-3">
           <div className="flex items-center gap-3 rounded-control border-2 border-foreground px-4">
             <Search aria-hidden className="size-5 shrink-0" />
             <label htmlFor={inputId} className="sr-only">
-              Search recipes
+              Search recipes and menus
             </label>
             <input
               id={inputId}
@@ -179,7 +140,7 @@ export function GlobalSearchModal({
               value={search.query}
               onChange={(event) => search.setQuery(event.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Search recipes, ingredients or notes"
+              placeholder="Search recipes, menus or ingredients"
               autoComplete="off"
               className="h-13 flex-1 bg-transparent text-lead outline-none placeholder:text-muted-foreground"
             />
@@ -286,6 +247,7 @@ export function GlobalSearchModal({
 
           {search.hasQuery &&
             search.hasCompletedSearch &&
+            !search.error &&
             ordered.length === 0 && (
               <p className="px-3 py-8 text-center text-muted-foreground">
                 Nothing matches “{search.query.trim()}”. Try an ingredient or a
@@ -293,25 +255,19 @@ export function GlobalSearchModal({
               </p>
             )}
 
+          {search.hasQuery && search.error && (
+            <div className="px-3 py-4 text-center">
+              <LoadError message={search.error} />
+            </div>
+          )}
+
           {ordered.length > 0 && (
-            <ul aria-label="Recipes" className="space-y-3">
-              {yours.length > 0 && (
-                <li>
-                  <p className="px-3 pb-1 text-caption text-muted-foreground">
-                    Yours
-                  </p>
-                  <ul>{yours.map(renderRecipe)}</ul>
-                </li>
-              )}
-              {fromHouse.length > 0 && (
-                <li>
-                  <p className="px-3 pb-1 text-caption text-muted-foreground">
-                    From the house
-                  </p>
-                  <ul>{fromHouse.map(renderRecipe)}</ul>
-                </li>
-              )}
-            </ul>
+            <GlobalSearchResults
+              groups={groups}
+              selectedKey={selected?.key ?? null}
+              onHover={search.setSelectedKey}
+              onFollow={followLink}
+            />
           )}
         </div>
 

@@ -215,7 +215,7 @@ Note bubbles use `rounded-[20px_20px_20px_6px]`: the tail corner points at the a
 
 - **Sidebar** (236px, leek): logo, primary nav, "Quick picks" (saved library filters), household avatars, and the turmeric "Add a recipe" button pinned at the bottom. Templates and Settings leave the main nav and go in the user menu (see the plan).
 - **Top bar** (in the content column, no border, sits on paper): a wide search field that opens the command palette, then the user avatar menu. The theme toggle moves into the user menu.
-- **Mobile (< 1024px):** the sidebar is replaced by a bottom tab bar (Home, Recipes, a raised turmeric **+**, Favourites, Me). The top bar keeps search. No hamburger.
+- **Mobile (< 1024px):** the sidebar is replaced by a bottom tab bar (Home, Recipes, a raised turmeric **+**, Journal, Browse). Browse opens a bottom sheet with every page in the sidebar, plus Settings and the quick picks, so a new page in `PRIMARY_NAV` shows up there too. The top bar keeps search. No hamburger.
 - Content max width: 1360px, left-aligned with the gutter (not centred), so pages line up with the sidebar.
 
 ### 7.2 Page anatomy
