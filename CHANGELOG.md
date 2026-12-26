@@ -4,6 +4,32 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.46 — 2026-12-26
+
+Your sharing preference now covers journal entries and notes as well as recipes.
+
+### What's Changed
+
+#### Features
+
+- **One sharing default for everything you add**: The Sharing setting now decides whether new journal entries and notes start shared with the house or visible only to you, just as it does for recipes. You can still change it on each one, and anything you've already added stays as it is.
+- **Cook mode follows it too**: The entry you save after cooking starts with your sharing default. Entries for private recipes still start visible only to you.
+
+#### Fixes
+
+- If you chose to keep new recipes to yourself, new journal entries and notes no longer start out shared.
+
+#### Improvements
+
+- The Sharing section in Settings now explains that it applies to recipes, journal entries and notes.
+- Updated dependencies, including Next.js, BetterAuth and the interface components.
+
+### Docker
+
+```bash
+docker pull ghcr.io/reecerose/tastebase:0.1.46
+```
+
 ## v0.1.45 — 2026-12-26
 
 Recipe PDFs can now be exported in metric or imperial, whichever suits the person cooking.
