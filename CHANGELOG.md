@@ -4,6 +4,26 @@ Release notes for [Tastebase](https://github.com/ReeceRose/tastebase). This file
 source of truth: `scripts/release.sh` writes each entry here, commits it, tags that
 commit, and publishes the same text as the GitHub Release.
 
+## v0.1.45 — 2026-12-26
+
+Recipe PDFs can now be exported in metric or imperial, whichever suits the person cooking.
+
+### What's Changed
+
+#### Features
+
+- **Choose units when exporting a recipe**: the "Export as PDF" window has a new Units option, so you can pick metric or imperial for each PDF without changing your account preferences. It works for both the printer and on-screen styles.
+
+#### Improvements
+
+- **Exports match what you're viewing**: if you've switched units on the recipe page, the export starts with the same choice. Otherwise it uses your preferred units.
+
+### Docker
+
+```bash
+docker pull ghcr.io/reecerose/tastebase:0.1.45
+```
+
 ## v0.1.44 — 2026-12-24
 
 Shopping, cooking and finding recipes all get easier in this release, especially on a phone.
