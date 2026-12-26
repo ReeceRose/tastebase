@@ -16,6 +16,4 @@ export interface SecurityMetrics {
 }
 
 export type RevokeSessionState =
-  | { success: true; message: string }
-  | { success: false; error: string }
-  | null;
+  { success: true; message: string } | { success: false; error: string } | null;

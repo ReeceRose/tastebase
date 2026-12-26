@@ -11,11 +11,7 @@ import { hasNutrientValues, NUTRIENTS } from "@/lib/utils/nutrition";
 import { recipeTotalMinutes } from "@/lib/utils/time-formatting";
 
 type JsonLdValue =
-  | string
-  | number
-  | null
-  | JsonLdValue[]
-  | { [key: string]: JsonLdValue };
+  string | number | null | JsonLdValue[] | { [key: string]: JsonLdValue };
 
 type JsonLdObject = { [key: string]: JsonLdValue };
 
