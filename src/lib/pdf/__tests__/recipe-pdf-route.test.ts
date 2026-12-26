@@ -149,6 +149,27 @@ describe("GET /api/recipe-pdf/[slug]", () => {
     );
   });
 
+  it("uses the units chosen for this export", async () => {
+    signIn();
+    getRecipe.mockResolvedValue({
+      success: true,
+      data: { id: "soup" },
+    } as never);
+
+    await request("?units=imperial");
+
+    expect(render.mock.calls[0][1].units).toEqual({
+      measurementSystem: MeasurementUnit.IMPERIAL,
+      temperatureUnit: TemperatureUnit.CELSIUS,
+    });
+  });
+
+  it("rejects unknown units", async () => {
+    signIn();
+    const response = await request("?units=cubits");
+    expect(response.status).toBe(400);
+  });
+
   it("names the download after the style", async () => {
     signIn();
     getRecipe.mockResolvedValue({

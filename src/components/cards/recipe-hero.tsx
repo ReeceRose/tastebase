@@ -12,6 +12,7 @@ import { CircleMotif } from "@/components/ui/circle-motif";
 import { MemberAvatar } from "@/components/ui/member-avatar";
 import {
   ButtonVariant,
+  type MeasurementUnit,
   RecipeDifficulty,
   type RecipeSwatch,
 } from "@/lib/types";
@@ -40,6 +41,7 @@ interface RecipeHeroProps {
   menuOptions: RecipeMenuOptionsResult;
   averageRating: number | null;
   cooks: RecipeCookSummary;
+  preferredSystem: MeasurementUnit;
 }
 
 const DIFFICULTY_LABELS: Record<RecipeDifficulty, string> = {
@@ -70,6 +72,7 @@ export function RecipeHero({
   menuOptions,
   averageRating,
   cooks,
+  preferredSystem,
 }: RecipeHeroProps) {
   const classes = swatchClasses(swatch);
   const dark = isDarkSwatch(swatch);
@@ -224,6 +227,7 @@ export function RecipeHero({
               canUpdateFromSource={own && Boolean(recipe.sourceUrl)}
               cooks={cooks}
               currentUserId={currentUserId}
+              preferredSystem={preferredSystem}
             />
           </div>
         </div>

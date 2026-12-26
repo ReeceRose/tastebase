@@ -91,6 +91,7 @@ export function RecipePage({
         menuOptions={menuOptions}
         averageRating={averageRating(recipe)}
         cooks={cooks}
+        preferredSystem={measurementSystem}
       />
 
       {pinnedNote && (

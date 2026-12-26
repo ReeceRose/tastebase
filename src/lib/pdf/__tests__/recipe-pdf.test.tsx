@@ -324,6 +324,17 @@ describe("recipe PDF links", () => {
     ).toContain("linked=1");
   });
 
+  it("sends the chosen units", () => {
+    const choices = {
+      style: RecipePdfStyle.PRINTER,
+      includePhotos: false,
+      colourPhotos: false,
+      screen: RecipePdfScreen.PHONE,
+      measurementSystem: MeasurementUnit.IMPERIAL,
+    };
+    expect(recipePdfUrl("soup", choices, true)).toContain("units=imperial");
+  });
+
   it("only sends the screen size for screen PDFs", () => {
     const choices = {
       includePhotos: false,

@@ -15,18 +15,26 @@ import {
 import { Label } from "@/components/ui/label";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
-import { ButtonVariant, RecipePdfScreen, RecipePdfStyle } from "@/lib/types";
+import { useRecipeView } from "@/hooks/use-recipe-view";
+import {
+  ButtonVariant,
+  MeasurementUnit,
+  RecipePdfScreen,
+  RecipePdfStyle,
+} from "@/lib/types";
 import {
   recipePdfFilename,
   recipePdfScreenForWidth,
   recipePdfUrl,
 } from "@/lib/utils/recipe-pdf-url";
+import { parseUnitsParam } from "@/lib/utils/recipe-view";
 
 interface RecipeExportDialogProps {
   slug: string;
   title: string;
   hasPhotos: boolean;
   linkedRecipeTitles: string[];
+  preferredSystem: MeasurementUnit;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -42,6 +50,11 @@ const SCREEN_OPTIONS = [
   { value: RecipePdfScreen.LAPTOP, label: "Laptop" },
 ];
 
+const UNIT_OPTIONS = [
+  { value: MeasurementUnit.METRIC, label: "Metric" },
+  { value: MeasurementUnit.IMPERIAL, label: "Imperial" },
+];
+
 const STYLE_HINTS: Record<RecipePdfStyle, string> = {
   [RecipePdfStyle.PRINTER]: "Plain text on letter paper. Easy on the ink.",
   [RecipePdfStyle.DEVICE]: "Full colour with photos, sized to fit your screen.",
@@ -52,6 +65,7 @@ export function RecipeExportDialog({
   title,
   hasPhotos,
   linkedRecipeTitles,
+  preferredSystem,
   open,
   onOpenChange,
 }: RecipeExportDialogProps) {
@@ -67,6 +81,11 @@ export function RecipeExportDialog({
       ? RecipePdfScreen.PHONE
       : recipePdfScreenForWidth(window.innerWidth),
   );
+  const { view } = useRecipeView();
+  const [chosenSystem, setChosenSystem] = useState<MeasurementUnit | null>(
+    null,
+  );
+  const measurementSystem = chosenSystem ?? view.units ?? preferredSystem;
   const [attempt, setAttempt] = useState(0);
   const isPrinter = style === RecipePdfStyle.PRINTER;
   const includePhotos = isPrinter && printPhotos && hasPhotos;
@@ -77,10 +96,16 @@ export function RecipeExportDialog({
     colourPhotos: includePhotos && colourPhotos,
     screen,
     includeLinkedRecipes: hasLinkedRecipes && wantsLinked,
+    measurementSystem,
+  };
+
+  const changeOpen = (next: boolean) => {
+    if (!next) setChosenSystem(null);
+    onOpenChange(next);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Export as PDF</DialogTitle>
@@ -117,6 +142,12 @@ export function RecipeExportDialog({
                 }
               />
             )}
+            <SegmentedControl
+              label="Units"
+              options={UNIT_OPTIONS}
+              value={measurementSystem}
+              onValueChange={(value) => setChosenSystem(parseUnitsParam(value))}
+            />
             {isPrinter && hasPhotos && (
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor={photosId}>Include photos</Label>

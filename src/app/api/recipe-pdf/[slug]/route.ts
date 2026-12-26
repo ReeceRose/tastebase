@@ -4,8 +4,9 @@ import { createOperationLogger, logError } from "@/lib/logging/logger";
 import { loadRecipesLinkedFrom } from "@/lib/pdf/recipe-pdf-linked";
 import { renderRecipePdf } from "@/lib/pdf/render-recipe-pdf";
 import { getRecipeBySlug } from "@/lib/server-actions/recipe-actions";
-import { MeasurementUnit, TemperatureUnit } from "@/lib/types";
+import { TemperatureUnit } from "@/lib/types";
 import { recipePdfFilename } from "@/lib/utils/recipe-pdf-url";
+import { measurementSystemFor } from "@/lib/utils/user-preferences";
 import { recipePdfQuerySchema } from "@/lib/validations/recipe-pdf-schemas";
 
 const logger = createOperationLogger("recipe-pdf");
@@ -38,7 +39,8 @@ export async function GET(
       );
     }
 
-    const { style, photos, colour, linked, screen, download } = query.data;
+    const { style, photos, colour, linked, screen, units, download } =
+      query.data;
     const linkedRecipes = linked
       ? await loadRecipesLinkedFrom(result.data)
       : [];
@@ -51,9 +53,8 @@ export async function GET(
         screen,
         units: {
           measurementSystem:
-            session.user.preferredWeightUnit === MeasurementUnit.METRIC
-              ? MeasurementUnit.METRIC
-              : MeasurementUnit.IMPERIAL,
+            units ??
+            measurementSystemFor(session.user.preferredWeightUnit ?? null),
           temperatureUnit:
             session.user.preferredTemperatureUnit === TemperatureUnit.CELSIUS
               ? TemperatureUnit.CELSIUS

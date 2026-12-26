@@ -66,6 +66,7 @@ export interface RecipePdfChoices {
   colourPhotos: boolean;
   screen: RecipePdfScreen;
   includeLinkedRecipes?: boolean;
+  measurementSystem?: MeasurementUnit;
 }
 
 export interface RecipePdfOptions extends RecipePdfChoices {

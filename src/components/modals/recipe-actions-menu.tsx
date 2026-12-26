@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useShortcutAction } from "@/hooks/use-shortcut-action";
 import { recordRecipeCook } from "@/lib/server-actions/recipe-cook-actions";
-import { KeyboardShortcutAction } from "@/lib/types";
+import { KeyboardShortcutAction, type MeasurementUnit } from "@/lib/types";
 import type { RecipeCookSummary } from "@/lib/types/recipe-types";
 import { cn } from "@/lib/utils";
 import { copyText } from "@/lib/utils/copy-text";
@@ -46,6 +46,7 @@ interface RecipeActionsMenuProps {
   canUpdateFromSource: boolean;
   cooks: RecipeCookSummary;
   currentUserId: string;
+  preferredSystem: MeasurementUnit;
   className?: string;
 }
 
@@ -69,6 +70,7 @@ export function RecipeActionsMenu({
   canUpdateFromSource,
   cooks,
   currentUserId,
+  preferredSystem,
   className,
 }: RecipeActionsMenuProps) {
   const router = useRouter();
@@ -185,6 +187,7 @@ export function RecipeActionsMenu({
         title={title}
         hasPhotos={hasPhotos}
         linkedRecipeTitles={linkedRecipeTitles}
+        preferredSystem={preferredSystem}
         open={exportOpen}
         onOpenChange={setExportOpen}
       />

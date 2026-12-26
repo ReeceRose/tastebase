@@ -30,6 +30,9 @@ export function recipePdfUrl(
   if (choices.includePhotos) query.set("photos", "1");
   if (choices.colourPhotos) query.set("colour", "1");
   if (choices.includeLinkedRecipes) query.set("linked", "1");
+  if (choices.measurementSystem) {
+    query.set("units", choices.measurementSystem);
+  }
   if (choices.style === RecipePdfStyle.DEVICE) {
     query.set("screen", choices.screen);
   }
