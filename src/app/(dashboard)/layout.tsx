@@ -9,6 +9,7 @@ import {
 import { auth } from "@/lib/auth/auth";
 import { getNavCounts } from "@/lib/server-actions/household-actions";
 import { getKeyboardShortcutSettings } from "@/lib/server-actions/keyboard-shortcut-actions";
+import { getDefaultRecipeIsPublic } from "@/lib/server-actions/sharing-preference-actions";
 import { DEFAULT_KEYBOARD_SHORTCUT_SETTINGS } from "@/lib/utils/keyboard-shortcuts";
 
 export default async function DashboardLayoutWrapper({
@@ -24,6 +25,9 @@ export default async function DashboardLayoutWrapper({
     redirect("/auth/sign-in");
   }
 
+  // If the preference can't load, start private so nothing is shared by surprise
+  const sharesByDefault = await getDefaultRecipeIsPublic().catch(() => false);
+
   return (
     <AppShell
       user={session.user}
@@ -31,6 +35,7 @@ export default async function DashboardLayoutWrapper({
       shortcuts={getKeyboardShortcutSettings().catch(
         () => DEFAULT_KEYBOARD_SHORTCUT_SETTINGS,
       )}
+      sharesByDefault={sharesByDefault}
       household={
         <Suspense fallback={<HouseholdStripSkeleton />}>
           <HouseholdStrip />

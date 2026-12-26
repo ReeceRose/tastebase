@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { KeyboardShortcutProvider } from "@/components/layout/keyboard-shortcut-provider";
+import { SharingPreferenceProvider } from "@/components/layout/sharing-preference-provider";
 import { TimeZoneCookie } from "@/components/layout/time-zone-cookie";
 import { GlobalSearchModal } from "@/components/modals/global-search-modal";
 import { AppSidebar } from "@/components/navigation/app-sidebar";
@@ -21,6 +22,7 @@ interface AppShellProps {
   };
   counts: Promise<NavCounts>;
   shortcuts: Promise<KeyboardShortcutSettings>;
+  sharesByDefault: boolean;
   household: React.ReactNode;
   children: React.ReactNode;
 }
@@ -29,6 +31,7 @@ export function AppShell({
   user,
   counts,
   shortcuts,
+  sharesByDefault,
   household,
   children,
 }: AppShellProps) {
@@ -52,7 +55,9 @@ export function AppShell({
               id="main"
               className="w-full max-w-[1360px] flex-1 px-5 pt-5 pb-28 lg:px-9 lg:pt-6 lg:pb-12"
             >
-              {children}
+              <SharingPreferenceProvider sharesByDefault={sharesByDefault}>
+                {children}
+              </SharingPreferenceProvider>
             </main>
           </div>
           <MobileTabBar counts={counts} />

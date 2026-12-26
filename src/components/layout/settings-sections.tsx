@@ -79,8 +79,9 @@ export async function SharingSection() {
   return (
     <div className="space-y-4">
       <p className="max-w-[60ch] text-muted-foreground">
-        This is where each new recipe starts. You can still change it on any
-        recipe, and recipes you've already added stay as they are.
+        This is where each new recipe, journal entry and note starts. You can
+        still change it on any of them, and what you've already added stays as
+        it is.
       </p>
       <SharingPreferenceForm initialIsPublic={isPublic} />
     </div>

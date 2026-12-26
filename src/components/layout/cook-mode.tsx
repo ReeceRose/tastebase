@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { CookFinishForm } from "@/components/forms/cook-finish-form";
+import { useSharesByDefault } from "@/components/layout/sharing-preference-provider";
 import { LeaveCookingDialog } from "@/components/modals/leave-cooking-dialog";
 import { CookStep } from "@/components/recipes/cook-step";
 import { EndedTimers, RunningTimers } from "@/components/recipes/cook-timers";
@@ -73,6 +74,7 @@ export function CookMode({
   temperatureUnit,
 }: CookModeProps) {
   const router = useRouter();
+  const sharesByDefault = useSharesByDefault();
   const classes = swatchClasses(swatch);
   const dark = isDarkSwatch(swatch);
   const steps = useMemo(
@@ -165,7 +167,7 @@ export function CookMode({
         rating: null,
         content: "",
         photos: [],
-        onlyMe: !recipe.isPublic,
+        onlyMe: !recipe.isPublic || !sharesByDefault,
         savedAt: Date.now(),
       });
     });

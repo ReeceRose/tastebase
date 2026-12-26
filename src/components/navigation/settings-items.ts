@@ -25,7 +25,8 @@ export const SETTINGS_SECTIONS: SettingsItem[] = [
   {
     id: SettingsSection.SHARING,
     label: "Sharing",
-    description: "Who can see a recipe when you first add it.",
+    description:
+      "Who can see recipes, journal entries and notes when you add them.",
   },
   {
     id: SettingsSection.SAVING,

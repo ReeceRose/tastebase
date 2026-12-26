@@ -5,6 +5,7 @@ import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { JournalPhotoPicker } from "@/components/forms/journal-photo-picker";
 import { JournalRecipeField } from "@/components/forms/journal-recipe-field";
+import { useSharesByDefault } from "@/components/layout/sharing-preference-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,6 +48,7 @@ export function JournalEntryForm({
   onDone,
 }: JournalEntryFormProps) {
   const router = useRouter();
+  const sharesByDefault = useSharesByDefault();
   const dateId = useId();
   const titleId = useId();
   const contentId = useId();
@@ -77,7 +79,7 @@ export function JournalEntryForm({
     entry?.photos ?? [],
   );
   const [uploading, setUploading] = useState(false);
-  const [onlyMe, setOnlyMe] = useState(entry?.isPrivate ?? false);
+  const [onlyMe, setOnlyMe] = useState(entry?.isPrivate ?? !sharesByDefault);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startSaving] = useTransition();
   const cooked = kind === JournalEntryKind.COOKED;

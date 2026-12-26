@@ -21,8 +21,8 @@ export function SharingPreferenceForm({
     if (result?.success) {
       toast.success(
         next
-          ? "New recipes will start shared with the house"
-          : "New recipes will start visible only to you",
+          ? "What you add will start shared with the house"
+          : "What you add will start visible only to you",
       );
       return;
     }
@@ -32,7 +32,7 @@ export function SharingPreferenceForm({
 
   return (
     <VisibilityRadioGroup
-      label="Who can see new recipes"
+      label="Who can see what you add"
       isPublic={isPublic}
       onChange={save}
     />

@@ -37,7 +37,7 @@ export async function updateDefaultRecipeIsPublic(
   const userId = await requireUserId();
   const parsed = z.boolean().safeParse(isPublic);
   if (!parsed.success) {
-    return { success: false, error: "Choose who can see new recipes." };
+    return { success: false, error: "Choose who can see what you add." };
   }
 
   try {
@@ -46,8 +46,7 @@ export async function updateDefaultRecipeIsPublic(
       .set({ defaultRecipeIsPublic: parsed.data, updatedAt: new Date() })
       .where(eq(users.id, userId));
 
-    revalidatePath("/settings");
-    revalidatePath("/recipes/new");
+    revalidatePath("/", "layout");
 
     logger.info(
       { userId, defaultRecipeIsPublic: parsed.data },

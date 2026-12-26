@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { NoteTemplates } from "@/components/forms/note-templates";
+import { useSharesByDefault } from "@/components/layout/sharing-preference-provider";
 import { Button } from "@/components/ui/button";
 import { InteractiveRating } from "@/components/ui/rating-display";
 import { Switch } from "@/components/ui/switch";
@@ -23,13 +24,14 @@ interface NoteComposerProps {
 
 export function NoteComposer({ recipeId, note, onDone }: NoteComposerProps) {
   const router = useRouter();
+  const sharesByDefault = useSharesByDefault();
   const contentId = useId();
   const privateId = useId();
   const [content, setContent] = useState(note?.content ?? "");
   const [rating, setRating] = useState<number | undefined>(
     note?.rating ?? undefined,
   );
-  const [onlyMe, setOnlyMe] = useState(note?.isPrivate ?? false);
+  const [onlyMe, setOnlyMe] = useState(note?.isPrivate ?? !sharesByDefault);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startSaving] = useTransition();
   const editing = Boolean(note);
